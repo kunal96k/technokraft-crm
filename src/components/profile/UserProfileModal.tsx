@@ -278,10 +278,25 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
                   <h1 className="text-xl font-bold text-slate-900 dark:text-white leading-tight">
                     {user.name}
                   </h1>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-50 dark:bg-purple-900/40 text-[#5B4DB7] dark:text-purple-300 border border-purple-200 dark:border-purple-700/50">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    {user.accessRole || user.role}
+                  {/* Designation / Role Badge (Employee.role from Database) */}
+                  <span
+                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-50 dark:bg-purple-900/40 text-[#5B4DB7] dark:text-purple-300 border border-purple-200 dark:border-purple-700/50"
+                    title="Designation / Role"
+                  >
+                    <Briefcase className="w-3.5 h-3.5 text-[#5B4DB7] dark:text-purple-400" />
+                    <span>{authUser?.role || user.role || user.designation || 'System Administrator'}</span>
                   </span>
+
+                  {/* Secondary: Assigned CRM Access Role */}
+                  {(authUser?.accessRole || user.accessRole) && (
+                    <span
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
+                      title="Assigned CRM Access Role"
+                    >
+                      <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                      <span>{authUser?.accessRole || user.accessRole}</span>
+                    </span>
+                  )}
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   @{user.username} • {user.department || 'Management'}
@@ -607,7 +622,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
                     Employment Details
                   </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    {/* Department & Role */}
+                    {/* Department */}
                     <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 flex items-center gap-3">
                       <div className="p-2 rounded-lg bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 shrink-0">
                         <Briefcase className="w-4 h-4" />
@@ -616,6 +631,32 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
                         <p className="text-[10px] text-slate-400">Department</p>
                         <p className="font-semibold text-slate-800 dark:text-slate-200 truncate">
                           {user.department || 'Management'}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Designation / Role */}
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 flex items-center gap-3">
+                      <div className="p-2 rounded-lg bg-purple-100 dark:bg-purple-900/40 text-[#5B4DB7] shrink-0">
+                        <Briefcase className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] text-slate-400">Designation / Role</p>
+                        <p className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                          {authUser?.role || user.role || 'System Administrator'}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Assigned CRM Access Role */}
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 flex items-center gap-3">
+                      <div className="p-2 rounded-lg bg-blue-100 dark:bg-blue-900/40 text-blue-600 shrink-0">
+                        <ShieldCheck className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] text-slate-400">Assigned CRM Access Role</p>
+                        <p className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                          {authUser?.accessRole || user.accessRole || 'Employee'}
                         </p>
                       </div>
                     </div>

@@ -148,7 +148,7 @@ export const MobileSidebar: React.FC<MobileSidebarProps> = ({
                 {authUser?.name || 'TechnoKraft Services'}
               </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                {authUser?.accessRole || currentRole}
+                {authUser?.role || authUser?.accessRole || currentRole}
               </p>
             </div>
             <span

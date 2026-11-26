@@ -182,7 +182,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     {authUser?.name || 'TechnoKraft'}
                   </p>
                   <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate leading-tight flex items-center gap-1 mt-0.5">
-                    <span className="truncate">{authUser?.accessRole || currentRole}</span>
+                    <span className="truncate">{authUser?.role || authUser?.accessRole || currentRole}</span>
                     <span className="text-emerald-600 dark:text-emerald-400 font-mono font-bold shrink-0">• {liveWorking.formatted}</span>
                   </p>
                 </div>

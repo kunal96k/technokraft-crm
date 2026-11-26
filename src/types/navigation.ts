@@ -50,7 +50,9 @@ export interface UserProfile {
   name: string;
   initials: string;
   email: string;
-  role: UserRole;
+  role: string | UserRole;
+  accessRole?: string | UserRole;
+  designation?: string;
   department: string;
   avatarUrl?: string;
   profilePhoto?: string;

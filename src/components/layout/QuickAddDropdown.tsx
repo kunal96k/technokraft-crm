@@ -33,13 +33,17 @@ export const QuickAddDropdown: React.FC = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
+    const handleClickOutside = (event: MouseEvent | TouchEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('touchstart', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+    };
   }, []);
 
   const handleSelectOption = (option: QuickAddOption) => {
@@ -69,10 +73,16 @@ export const QuickAddDropdown: React.FC = () => {
       </button>
 
       {isOpen && (
-        <div
-          role="menu"
-          className="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-xl border border-slate-200 py-1.5 z-50 text-slate-800 animate-in fade-in zoom-in-95 duration-100"
-        >
+        <>
+          <div
+            className="fixed inset-0 bg-slate-900/20 sm:hidden z-40"
+            onClick={() => setIsOpen(false)}
+            aria-hidden="true"
+          />
+          <div
+            role="menu"
+            className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-56 bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-800 py-1.5 z-50 text-slate-800 dark:text-slate-100 animate-in fade-in zoom-in-95 duration-100"
+          >
           <div className="px-3 py-1 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
             Quick Actions
           </div>
@@ -95,6 +105,7 @@ export const QuickAddDropdown: React.FC = () => {
             })}
           </div>
         </div>
+        </>
       )}
     </div>
   );

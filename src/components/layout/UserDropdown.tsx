@@ -12,6 +12,7 @@ import {
   Laptop,
   KeyRound,
   LogIn,
+  Briefcase,
 } from 'lucide-react';
 import { UserProfile, UserRole } from '../../types/navigation';
 import { useTheme, ThemeMode } from '../../context/ThemeContext';
@@ -61,14 +62,18 @@ export const UserDropdown: React.FC<UserDropdownProps> = ({ user, onRoleChange }
   };
 
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
+    const handleClickOutside = (event: MouseEvent | TouchEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsOpen(false);
         setShowRoleSelector(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('touchstart', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+    };
   }, []);
 
   const themeOptions: { mode: ThemeMode; label: string; icon: React.FC<{ className?: string }> }[] = [
@@ -116,7 +121,7 @@ export const UserDropdown: React.FC<UserDropdownProps> = ({ user, onRoleChange }
               {user.name}
             </span>
             <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-tight">
-              {user.role}
+              {authUser?.role || user.role}
             </span>
           </div>
 
@@ -124,41 +129,63 @@ export const UserDropdown: React.FC<UserDropdownProps> = ({ user, onRoleChange }
         </button>
 
         {isOpen && (
-          <div
-            role="menu"
-            className="absolute right-0 mt-2 w-72 bg-white dark:bg-[#1E293B] rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700/80 py-2 z-50 animate-in fade-in zoom-in-95 duration-150 text-slate-900 dark:text-slate-100"
-          >
-            {/* User Header */}
-            <div className="px-4 py-2.5 border-b border-slate-100 dark:border-slate-700/60">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-[#5B4DB7] text-white font-semibold text-sm flex items-center justify-center shrink-0 overflow-hidden ring-1 ring-slate-200 dark:ring-slate-700">
-                  {photoUrl && !imageError ? (
-                    <img
-                      src={photoUrl}
-                      alt={user.name}
-                      onError={() => setImageError(true)}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <span>{user.initials}</span>
-                  )}
+          <>
+            {/* Mobile backdrop for clean dismiss on touch devices */}
+            <div
+              className="fixed inset-0 bg-slate-900/30 sm:hidden z-40"
+              onClick={() => {
+                setIsOpen(false);
+                setShowRoleSelector(false);
+              }}
+              aria-hidden="true"
+            />
+            <div
+              role="menu"
+              className="fixed left-3 right-3 top-[68px] sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 w-auto sm:w-72 max-w-[calc(100vw-1.5rem)] sm:max-w-none bg-white dark:bg-[#1E293B] rounded-2xl sm:rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700/80 py-2 z-50 animate-in fade-in zoom-in-95 duration-150 text-slate-900 dark:text-slate-100"
+            >
+              {/* User Header */}
+              <div className="px-4 py-2.5 border-b border-slate-100 dark:border-slate-700/60">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-[#5B4DB7] text-white font-semibold text-sm flex items-center justify-center shrink-0 overflow-hidden ring-1 ring-slate-200 dark:ring-slate-700">
+                    {photoUrl && !imageError ? (
+                      <img
+                        src={photoUrl}
+                        alt={user.name}
+                        onError={() => setImageError(true)}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span>{user.initials}</span>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{user.name}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{user.email}</p>
+                  </div>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{user.name}</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{user.email}</p>
-                </div>
-              </div>
 
-              <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-50 dark:bg-purple-900/40 text-[#5B4DB7] dark:text-purple-300 border border-purple-200 dark:border-purple-700/50">
-                  <ShieldCheck className="w-3 h-3" />
-                  {user.role}
-                </span>
-                <span className="text-[10px] text-slate-400">•</span>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                  {user.department}
-                </span>
-              </div>
+                <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
+                  <span
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-50 dark:bg-purple-900/40 text-[#5B4DB7] dark:text-purple-300 border border-purple-200 dark:border-purple-700/50"
+                    title="Designation / Role"
+                  >
+                    <Briefcase className="w-3 h-3 text-[#5B4DB7] dark:text-purple-400" />
+                    <span>{authUser?.role || user.role}</span>
+                  </span>
+                  {authUser?.accessRole && (
+                    <span
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+                      title="Assigned CRM Access Role"
+                    >
+                      <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                      <span>{authUser.accessRole}</span>
+                    </span>
+                  )}
+                  <span className="text-[10px] text-slate-400">•</span>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                    {user.department}
+                  </span>
+                </div>
 
               {/* Attendance Status & Live Work Duration snippet */}
               <div className="mt-2 pt-2 border-t border-slate-100 dark:border-slate-700/40 space-y-1.5">
@@ -339,6 +366,7 @@ export const UserDropdown: React.FC<UserDropdownProps> = ({ user, onRoleChange }
               </button>
             </div>
           </div>
+          </>
         )}
       </div>
 

@@ -14,11 +14,17 @@ export const AppLayout: React.FC = () => {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [sidebarTheme, setSidebarTheme] = useState<'dark' | 'light'>('dark');
 
+  // Separation of Designation / Role (Employee.role) and Assigned CRM Access Role (Employee.accessRole)
+  const designationRole = user?.role || user?.accessRole || 'System Administrator';
+  const crmAccessRole = (user?.accessRole as UserRole) || 'Sales Manager';
+
   const currentUser: UserProfile = {
     name: user?.name || 'Administrator',
     initials: user?.name ? user.name.slice(0, 2).toUpperCase() : 'AD',
     email: user?.email || 'admin@technokraftservices.com',
-    role: (user?.accessRole as UserRole) || 'Sales Manager',
+    role: designationRole, // Designation / Role (e.g. System Administrator)
+    accessRole: crmAccessRole, // Assigned CRM Access Role (e.g. Super Admin)
+    designation: designationRole,
     department: user?.department || 'Management',
     avatarUrl: user?.profilePhoto || user?.avatar,
     profilePhoto: user?.profilePhoto,
@@ -30,7 +36,7 @@ export const AppLayout: React.FC = () => {
       <MobileSidebar
         isOpen={isMobileSidebarOpen}
         onClose={() => setIsMobileSidebarOpen(false)}
-        currentRole={currentUser.role}
+        currentRole={currentUser.accessRole as UserRole}
       />
 
       <div className="flex flex-1 w-full min-h-screen">
@@ -38,7 +44,7 @@ export const AppLayout: React.FC = () => {
         <Sidebar
           collapsed={isSidebarCollapsed}
           onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
-          currentRole={currentUser.role}
+          currentRole={currentUser.accessRole as UserRole}
         />
 
         {/* Right Main Content Column */}

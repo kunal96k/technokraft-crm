@@ -64,15 +64,19 @@ export const NotificationDropdown: React.FC = () => {
     };
   }, [loadNotifications]);
 
-  // Click outside listener to close dropdown
+  // Click outside listener to close dropdown (handles touchstart for mobile)
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
+    const handleClickOutside = (event: MouseEvent | TouchEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('touchstart', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+    };
   }, []);
 
   const handleMarkAllAsRead = async (e: React.MouseEvent) => {
@@ -153,38 +157,46 @@ export const NotificationDropdown: React.FC = () => {
       </button>
 
       {isOpen && (
-        <div
-          role="menu"
-          className="absolute right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 py-2 z-50 animate-in fade-in zoom-in-95 duration-150 text-slate-800 dark:text-slate-100"
-        >
-          {/* Header */}
-          <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 dark:border-slate-800">
-            <div className="flex items-center gap-2">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">Notifications</h3>
-              {unreadCount > 0 ? (
-                <span className="px-2 py-0.5 text-[11px] font-semibold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 rounded-full border border-rose-200/50 dark:border-rose-900/50">
-                  {unreadCount} new
-                </span>
-              ) : (
-                <span className="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 rounded-full border border-slate-200/50 dark:border-slate-700">
-                  Up to date
-                </span>
+        <>
+          {/* Mobile backdrop for clean dismiss on touch devices */}
+          <div
+            className="fixed inset-0 bg-slate-900/30 backdrop-blur-2xs z-40 sm:hidden"
+            onClick={() => setIsOpen(false)}
+            aria-hidden="true"
+          />
+
+          <div
+            role="menu"
+            className="fixed left-2.5 right-2.5 top-[68px] sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 w-auto sm:w-96 max-w-[calc(100vw-1.25rem)] sm:max-w-none bg-white dark:bg-slate-900 rounded-2xl sm:rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 py-2 z-50 animate-in fade-in zoom-in-95 duration-150 text-slate-800 dark:text-slate-100"
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">Notifications</h3>
+                {unreadCount > 0 ? (
+                  <span className="px-2 py-0.5 text-[11px] font-semibold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 rounded-full border border-rose-200/50 dark:border-rose-900/50">
+                    {unreadCount} new
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 rounded-full border border-slate-200/50 dark:border-slate-700">
+                    Up to date
+                  </span>
+                )}
+              </div>
+              {unreadCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleMarkAllAsRead}
+                  className="text-xs font-medium text-[#5B4DB7] dark:text-purple-400 hover:text-[#4E41A2] dark:hover:text-purple-300 hover:underline flex items-center gap-1 transition-colors cursor-pointer"
+                >
+                  <CheckCheck className="w-3.5 h-3.5" />
+                  Mark all read
+                </button>
               )}
             </div>
-            {unreadCount > 0 && (
-              <button
-                type="button"
-                onClick={handleMarkAllAsRead}
-                className="text-xs font-medium text-[#5B4DB7] dark:text-purple-400 hover:text-[#4E41A2] dark:hover:text-purple-300 hover:underline flex items-center gap-1 transition-colors cursor-pointer"
-              >
-                <CheckCheck className="w-3.5 h-3.5" />
-                Mark all read
-              </button>
-            )}
-          </div>
 
-          {/* Notifications List */}
-          <div className="max-h-84 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+            {/* Notifications List */}
+            <div className="max-h-[calc(100vh-170px)] sm:max-h-84 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
             {isLoading && notifications.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-8 text-slate-400 dark:text-slate-500">
                 <Loader2 className="w-6 h-6 animate-spin text-purple-600 dark:text-purple-400 mb-2" />
@@ -268,6 +280,7 @@ export const NotificationDropdown: React.FC = () => {
             </button>
           </div>
         </div>
+        </>
       )}
     </div>
   );
