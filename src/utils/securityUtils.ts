@@ -60,21 +60,41 @@ export const isSuperAdminRecord = (entity?: SecurityUserLike | null): boolean =>
     return true;
   }
 
-  // 3. Known Super Admin accounts: Siddhant Dadel (Superior Super Admin) and Kunal Patil
+  // 3. Superior Root Super Admin accounts: Siddhant Dadel
   const email = (entity.email || '').trim().toLowerCase();
   const username = (entity.username || '').trim().toLowerCase();
   if (
     email === 'siddhantdadel10@gmail.com' ||
     username === 'siddhantdadel' ||
-    username === 'siddhantdadel10' ||
-    email === 'kunalpatil192001@gmail.com' ||
-    username === 'kunal11' ||
-    username === 'kunall11'
+    username === 'siddhantdadel10'
   ) {
     return true;
   }
 
   return false;
+};
+
+/**
+ * Checks if a caller has permission to edit, update or reset password for a target employee.
+ * - Superior Super Admin (Siddhant Dadel) has FULL unrestricted authority over ANY employee.
+ * - Any user can manage their own profile.
+ * - Standard users cannot manage a Super Admin profile.
+ */
+export const canManageEmployee = (
+  caller?: SecurityUserLike | null,
+  target?: SecurityUserLike | null
+): boolean => {
+  if (!caller || !target) return false;
+  // Superior Root Super Admin has absolute unrestricted control
+  if (isSuperiorSuperAdmin(caller)) return true;
+  // Account owner can always manage their own profile
+  const isSelf =
+    (caller.id !== undefined && target.id !== undefined && String(caller.id) === String(target.id)) ||
+    (caller.employeeCode && target.employeeCode && caller.employeeCode === target.employeeCode);
+  if (isSelf) return true;
+  // Non-superior caller cannot modify any Super Admin account
+  if (isSuperAdminRecord(target)) return false;
+  return true;
 };
 
 /**

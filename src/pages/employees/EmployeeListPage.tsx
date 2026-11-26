@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import * as employeeService from '../../services/employeeService';
 import { EmployeeSummaryData } from '../../services/employeeService';
-import { isSuperAdminRecord } from '../../utils/securityUtils';
+import { isSuperAdminRecord, isSuperiorSuperAdmin, canManageEmployee } from '../../utils/securityUtils';
 import { useAuth } from '../../context/AuthContext';
 
 const INITIAL_FILTERS: EmployeeFiltersState = {
@@ -248,8 +248,13 @@ export const EmployeeListPage: React.FC = () => {
 
   // Deactivate handler
   const handleConfirmDeactivate = async (emp: Employee) => {
-    if (isSuperAdminRecord(emp)) {
-      showToast('System Administrator / Super Admin account cannot be deactivated.');
+    if (isSuperiorSuperAdmin(emp)) {
+      showToast('The Superior Root Super Admin account cannot be deactivated.');
+      setDeactivatingEmployee(null);
+      return;
+    }
+    if (isSuperAdminRecord(emp) && !isSuperiorSuperAdmin(authUser)) {
+      showToast('Super Admin accounts can only be deactivated by the Superior Super Admin.');
       setDeactivatingEmployee(null);
       return;
     }
@@ -270,8 +275,13 @@ export const EmployeeListPage: React.FC = () => {
   // Soft Delete handler
   const handleConfirmDelete = async () => {
     if (!deletingEmployee) return;
-    if (isSuperAdminRecord(deletingEmployee)) {
-      showToast('System Administrator / Super Admin account cannot be deleted.');
+    if (isSuperiorSuperAdmin(deletingEmployee)) {
+      showToast('The Superior Root Super Admin account cannot be deleted.');
+      setDeletingEmployee(null);
+      return;
+    }
+    if (isSuperAdminRecord(deletingEmployee) && !isSuperiorSuperAdmin(authUser)) {
+      showToast('Super Admin accounts can only be deleted by the Superior Super Admin.');
       setDeletingEmployee(null);
       return;
     }
@@ -628,16 +638,16 @@ export const EmployeeListPage: React.FC = () => {
                 employees={employees}
                 onView={(emp) => setSelectedEmployee(emp)}
                 onEdit={(emp) => {
-                  if (isSuperAdminRecord(emp) && !(authUser && (String(authUser.id) === String(emp.id) || authUser.employeeCode === emp.employeeCode))) {
-                    showToast('Security Restriction: Super Admin profiles can only be updated by the account owner.');
+                  if (!canManageEmployee(authUser, emp)) {
+                    showToast('Security Restriction: Super Admin profiles can only be updated by the account owner or Superior Super Admin.');
                     return;
                   }
                   setEditingEmployee(emp);
                   setIsAddModalOpen(true);
                 }}
                 onResetPassword={(emp) => {
-                  if (isSuperAdminRecord(emp) && !(authUser && (String(authUser.id) === String(emp.id) || authUser.employeeCode === emp.employeeCode))) {
-                    showToast('Security Restriction: Super Admin passwords can only be reset by the account owner.');
+                  if (!canManageEmployee(authUser, emp)) {
+                    showToast('Security Restriction: Super Admin passwords can only be reset by the account owner or Superior Super Admin.');
                     return;
                   }
                   setResettingPasswordEmployee(emp);
@@ -664,16 +674,16 @@ export const EmployeeListPage: React.FC = () => {
                 employee={emp}
                 onSelect={(e) => setSelectedEmployee(e)}
                 onEdit={(e) => {
-                  if (isSuperAdminRecord(e) && !(authUser && (String(authUser.id) === String(e.id) || authUser.employeeCode === e.employeeCode))) {
-                    showToast('Security Restriction: Super Admin profiles can only be updated by the account owner.');
+                  if (!canManageEmployee(authUser, e)) {
+                    showToast('Security Restriction: Super Admin profiles can only be updated by the account owner or Superior Super Admin.');
                     return;
                   }
                   setEditingEmployee(e);
                   setIsAddModalOpen(true);
                 }}
                 onResetPassword={(e) => {
-                  if (isSuperAdminRecord(e) && !(authUser && (String(authUser.id) === String(e.id) || authUser.employeeCode === e.employeeCode))) {
-                    showToast('Security Restriction: Super Admin passwords can only be reset by the account owner.');
+                  if (!canManageEmployee(authUser, e)) {
+                    showToast('Security Restriction: Super Admin passwords can only be reset by the account owner or Superior Super Admin.');
                     return;
                   }
                   setResettingPasswordEmployee(e);
@@ -803,16 +813,16 @@ export const EmployeeListPage: React.FC = () => {
               employee={selectedEmployee}
               onClose={() => setSelectedEmployee(null)}
               onEdit={(emp) => {
-                if (isSuperAdminRecord(emp) && !(authUser && (String(authUser.id) === String(emp.id) || authUser.employeeCode === emp.employeeCode))) {
-                  showToast('Security Restriction: Super Admin profiles can only be updated by the account owner.');
+                if (!canManageEmployee(authUser, emp)) {
+                  showToast('Security Restriction: Super Admin profiles can only be updated by the account owner or Superior Super Admin.');
                   return;
                 }
                 setEditingEmployee(emp);
                 setIsAddModalOpen(true);
               }}
               onResetPassword={(emp) => {
-                if (isSuperAdminRecord(emp) && !(authUser && (String(authUser.id) === String(emp.id) || authUser.employeeCode === emp.employeeCode))) {
-                  showToast('Security Restriction: Super Admin passwords can only be reset by the account owner.');
+                if (!canManageEmployee(authUser, emp)) {
+                  showToast('Security Restriction: Super Admin passwords can only be reset by the account owner or Superior Super Admin.');
                   return;
                 }
                 setResettingPasswordEmployee(emp);

@@ -986,24 +986,24 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                               'Sales Executive', 'Business Analyst', 'Employee'
                             ].includes(cr)
                         ).length > 0 && (
-                          <optgroup label="Custom Access Roles">
-                            {customAccessRoles
-                              .filter(
-                                (cr) =>
-                                  ![
-                                    'Super Admin', 'Admin', 'Manager', 'Sales Manager', 'Project Manager',
-                                    'Software Developer', 'DevOps / AWS Cloud Engineer', 'Tech Lead / Solutions Architect',
-                                    'QA / Test Automation Engineer', 'UI/UX Designer', 'Technical Intern',
-                                    'Sales Executive', 'Business Analyst', 'Employee'
-                                  ].includes(cr)
-                              )
-                              .map((cr) => (
-                                <option key={cr} value={cr}>
-                                  {cr}
-                                </option>
-                              ))}
-                          </optgroup>
-                        )}
+                            <optgroup label="Custom Access Roles">
+                              {customAccessRoles
+                                .filter(
+                                  (cr) =>
+                                    ![
+                                      'Super Admin', 'Admin', 'Manager', 'Sales Manager', 'Project Manager',
+                                      'Software Developer', 'DevOps / AWS Cloud Engineer', 'Tech Lead / Solutions Architect',
+                                      'QA / Test Automation Engineer', 'UI/UX Designer', 'Technical Intern',
+                                      'Sales Executive', 'Business Analyst', 'Employee'
+                                    ].includes(cr)
+                                )
+                                .map((cr) => (
+                                  <option key={cr} value={cr}>
+                                    {cr}
+                                  </option>
+                                ))}
+                            </optgroup>
+                          )}
                         <option value="__OTHER__">+ Other (Enter manually)...</option>
                       </>
                     )}
@@ -1140,16 +1140,15 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                               prev.includes(mod.id) ? prev.filter((id) => id !== mod.id) : [...prev, mod.id]
                             );
                           }}
-                          className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-start gap-2.5 select-none ${
-                            isChecked
+                          className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-start gap-2.5 select-none ${isChecked
                               ? 'bg-purple-50/60 dark:bg-purple-950/30 border-purple-300 dark:border-purple-800'
                               : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 opacity-60 hover:opacity-100'
-                          }`}
+                            }`}
                         >
                           <input
                             type="checkbox"
                             checked={isChecked}
-                            onChange={() => {}}
+                            onChange={() => { }}
                             className="mt-0.5 rounded border-slate-300 dark:border-slate-600 text-purple-600 focus:ring-purple-500 cursor-pointer pointer-events-none"
                           />
                           <div className="flex-1 min-w-0">
@@ -1158,11 +1157,10 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                                 {mod.label}
                               </span>
                               <span
-                                className={`text-[10px] font-semibold px-1.5 py-0.2 rounded ${
-                                  isChecked
+                                className={`text-[10px] font-semibold px-1.5 py-0.2 rounded ${isChecked
                                     ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                                     : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
-                                }`}
+                                  }`}
                               >
                                 {isChecked ? 'Has Access' : 'No Access'}
                               </span>

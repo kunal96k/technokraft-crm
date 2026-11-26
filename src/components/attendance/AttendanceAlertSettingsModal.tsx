@@ -58,7 +58,7 @@ export const AttendanceAlertSettingsModal: React.FC<AttendanceAlertSettingsModal
 
   const [isEnabled, setIsEnabled] = useState<boolean>(false);
   const [maxLates, setMaxLates] = useState<number>(4);
-  const [superAdminEmail, setSuperAdminEmail] = useState<string>('kunalpatil192001@gmail.com');
+  const [superAdminEmail, setSuperAdminEmail] = useState<string>('siddhantdadel10@gmail.com');
   const [extraRecipients, setExtraRecipients] = useState<string[]>([]);
   const [newRecipientInput, setNewRecipientInput] = useState<string>('');
   const [hrName, setHrName] = useState<string>('HR Department');
@@ -161,7 +161,7 @@ export const AttendanceAlertSettingsModal: React.FC<AttendanceAlertSettingsModal
       .then((settings) => {
         setIsEnabled(Boolean(settings.isAutoEmailEnabled));
         setMaxLates(settings.maxLatesPerMonth ?? 4);
-        setSuperAdminEmail(settings.superAdminEmail || 'kunalpatil192001@gmail.com');
+        setSuperAdminEmail(settings.superAdminEmail || 'siddhantdadel10@gmail.com');
         setExtraRecipients(settings.extraRecipientsList || []);
         setHrName(settings.hrName || 'HR Department');
         setHrEmail(settings.hrEmail || 'hr@technokraftservices.com');
@@ -323,7 +323,7 @@ export const AttendanceAlertSettingsModal: React.FC<AttendanceAlertSettingsModal
       const payload: Partial<AttendanceAlertSettings> = {
         isAutoEmailEnabled: isEnabled,
         maxLatesPerMonth: Math.max(1, maxLates),
-        superAdminEmail: superAdminEmail.trim() || 'kunalpatil192001@gmail.com',
+        superAdminEmail: superAdminEmail.trim() || 'siddhantdadel10@gmail.com',
         extraRecipientsList: extraRecipients,
         hrName: hrName.trim() || 'HR Department',
         hrEmail: hrEmail.trim() || 'hr@technokraftservices.com',
@@ -349,7 +349,7 @@ export const AttendanceAlertSettingsModal: React.FC<AttendanceAlertSettingsModal
   const handleSendTestEmail = async () => {
     setIsSendingTest(true);
     try {
-      const target = superAdminEmail.trim() || 'kunalpatil192001@gmail.com';
+      const target = superAdminEmail.trim() || 'siddhantdadel10@gmail.com';
       const res = await sendTestAlertEmail(target);
       toast.success(res.message || `Test late email dispatched to ${target}`, 'Test Email Sent');
     } catch (err: any) {
@@ -731,7 +731,7 @@ export const AttendanceAlertSettingsModal: React.FC<AttendanceAlertSettingsModal
                 type="email"
                 value={superAdminEmail}
                 onChange={(e) => setSuperAdminEmail(e.target.value)}
-                placeholder="kunalpatil192001@gmail.com"
+                placeholder="siddhantdadel10@gmail.com"
                 className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]"
               />
               <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
