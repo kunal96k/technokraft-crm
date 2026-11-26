@@ -240,6 +240,18 @@ export function canViewModule(
     normRole === 'system administrator' ||
     normRole === 'system admin';
 
+  // When allowedModules is explicitly configured for this user, it dictates link access (even for Super Admin who customizes their sidebar links)
+  if (allowedModules !== undefined && allowedModules !== null && Array.isArray(allowedModules)) {
+    if (item.id === 'audit-logs') {
+      return isSuperOrSystemAdmin && allowedModules.includes('employees');
+    }
+    if (item.id === 'projects' || item.id === 'my-work') {
+      return allowedModules.includes('projects');
+    }
+    return allowedModules.includes(item.id);
+  }
+
+  // Fallback if allowedModules is not explicitly set:
   // Audit Logs is STRICTLY restricted to Super Admin / System Administrator ONLY
   if (item.id === 'audit-logs') {
     return isSuperOrSystemAdmin;
@@ -247,13 +259,6 @@ export function canViewModule(
 
   if (isSuperOrSystemAdmin) {
     return true;
-  }
-  // When allowedModules is explicitly configured for this user, it dictates link access
-  if (allowedModules !== undefined && allowedModules !== null && Array.isArray(allowedModules) && allowedModules.length > 0) {
-    if (item.id === 'projects' || item.id === 'my-work') {
-      return allowedModules.includes('projects');
-    }
-    return allowedModules.includes(item.id);
   }
   // Fallback to role-based restrictions
   if (!item.roles || item.roles.length === 0) {

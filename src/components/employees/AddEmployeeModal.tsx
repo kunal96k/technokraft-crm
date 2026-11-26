@@ -40,6 +40,8 @@ import {
   getAllRoles,
   saveCustomDepartment,
   saveCustomRole,
+  getCustomAccessRoles,
+  saveCustomAccessRole,
 } from '../../utils/customEmployeeFields';
 import { EmployeeSelect } from '../common/EmployeeSelect';
 import { isSuperAdminRecord, isSuperiorSuperAdmin } from '../../utils/securityUtils';
@@ -232,11 +234,13 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
   const [forcePasswordReset, setForcePasswordReset] = useState(initialValues.forcePasswordReset);
   const [isAccountLocked, setIsAccountLocked] = useState(initialValues.isAccountLocked);
 
-  // Manual 'Other' input state for Department and Role/Designation
+  // Manual 'Other' input state for Department, Role/Designation, and CRM Access Role
   const [isOtherDepartment, setIsOtherDepartment] = useState(false);
   const [customDepartment, setCustomDepartment] = useState('');
   const [isOtherRole, setIsOtherRole] = useState(false);
   const [customRole, setCustomRole] = useState('');
+  const [isOtherAccessRole, setIsOtherAccessRole] = useState(false);
+  const [customAccessRole, setCustomAccessRole] = useState('');
 
   // Target Settings
   const [monthlyRevenue, setMonthlyRevenue] = useState(initialValues.monthlyRevenue);
@@ -287,6 +291,8 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
     setCustomDepartment('');
     setIsOtherRole(false);
     setCustomRole('');
+    setIsOtherAccessRole(false);
+    setCustomAccessRole('');
     setIsCompanyEmailManuallyEdited(false);
     setIsSubmitting(false);
     setServerError('');
@@ -306,6 +312,14 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
       initialEmployee?.role,
     ]);
   }, [role, initialEmployee?.role, isOtherRole]);
+
+  const customAccessRoles = useMemo(() => {
+    const list = getCustomAccessRoles();
+    if (initialEmployee?.accessRole && !list.includes(initialEmployee.accessRole)) {
+      list.push(initialEmployee.accessRole);
+    }
+    return list;
+  }, [initialEmployee?.accessRole, isOtherAccessRole]);
 
   // Prefill Company Work Email as-is with Personal Email by default
   const handlePersonalEmailChange = (val: string) => {
@@ -390,6 +404,20 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
       saveCustomRole(finalRole);
     }
 
+    // Resolve final Assigned CRM Access Role (manual 'Other' or selected)
+    let finalAccessRole = (accessRole || '').trim();
+    if (isOtherAccessRole) {
+      const cleanCustomAccessRole = customAccessRole.trim();
+      if (!cleanCustomAccessRole) {
+        setServerError('Please enter a custom CRM access role or choose an existing role.');
+        return;
+      }
+      finalAccessRole = cleanCustomAccessRole;
+      saveCustomAccessRole(cleanCustomAccessRole);
+    } else if (finalAccessRole) {
+      saveCustomAccessRole(finalAccessRole);
+    }
+
     const fullName = `${firstName.trim()} ${lastName.trim()}`.trim();
     const initials = `${firstName[0] || ''}${lastName[0] || ''}`.toUpperCase();
 
@@ -411,7 +439,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
       joiningDate,
       status,
       crmAccess,
-      accessRole,
+      accessRole: finalAccessRole as CrmAccessRole,
       allowedModules,
       username: username.trim() || undefined,
       password: password.trim() || undefined,
@@ -903,16 +931,22 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                     Assigned CRM Access Role *
                   </label>
                   <select
-                    value={accessRole}
+                    value={isOtherAccessRole ? '__OTHER__' : accessRole}
                     disabled={isSuperiorTarget}
                     onChange={(e) => {
-                      const newRole = e.target.value as CrmAccessRole;
-                      setAccessRole(newRole);
-                      // Only auto-apply default modules for new employees.
-                      // When editing, keep existing custom selections — user can
-                      // click "Role Default" to reset to the new role's defaults.
-                      if (!isEditing) {
-                        setAllowedModules(getDefaultModulesForRole(newRole));
+                      const val = e.target.value;
+                      if (val === '__OTHER__') {
+                        setIsOtherAccessRole(true);
+                      } else {
+                        setIsOtherAccessRole(false);
+                        const newRole = val as CrmAccessRole;
+                        setAccessRole(newRole);
+                        // Only auto-apply default modules for new employees.
+                        // When editing, keep existing custom selections — user can
+                        // click "Role Default" to reset to the new role's defaults.
+                        if (!isEditing) {
+                          setAllowedModules(getDefaultModulesForRole(newRole));
+                        }
                       }
                     }}
                     className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none disabled:opacity-60 disabled:cursor-not-allowed"
@@ -943,17 +977,64 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                           <option value="Business Analyst">Business Analyst</option>
                           <option value="Employee">Employee (Standard Access)</option>
                         </optgroup>
-                        {![
-                          'Super Admin', 'Admin', 'Manager', 'Sales Manager', 'Project Manager',
-                          'Software Developer', 'DevOps / AWS Cloud Engineer', 'Tech Lead / Solutions Architect',
-                          'QA / Test Automation Engineer', 'UI/UX Designer', 'Technical Intern',
-                          'Sales Executive', 'Business Analyst', 'Employee'
-                        ].includes(accessRole) && (
-                          <option value={accessRole}>{accessRole}</option>
+                        {customAccessRoles.filter(
+                          (cr) =>
+                            ![
+                              'Super Admin', 'Admin', 'Manager', 'Sales Manager', 'Project Manager',
+                              'Software Developer', 'DevOps / AWS Cloud Engineer', 'Tech Lead / Solutions Architect',
+                              'QA / Test Automation Engineer', 'UI/UX Designer', 'Technical Intern',
+                              'Sales Executive', 'Business Analyst', 'Employee'
+                            ].includes(cr)
+                        ).length > 0 && (
+                          <optgroup label="Custom Access Roles">
+                            {customAccessRoles
+                              .filter(
+                                (cr) =>
+                                  ![
+                                    'Super Admin', 'Admin', 'Manager', 'Sales Manager', 'Project Manager',
+                                    'Software Developer', 'DevOps / AWS Cloud Engineer', 'Tech Lead / Solutions Architect',
+                                    'QA / Test Automation Engineer', 'UI/UX Designer', 'Technical Intern',
+                                    'Sales Executive', 'Business Analyst', 'Employee'
+                                  ].includes(cr)
+                              )
+                              .map((cr) => (
+                                <option key={cr} value={cr}>
+                                  {cr}
+                                </option>
+                              ))}
+                          </optgroup>
                         )}
+                        <option value="__OTHER__">+ Other (Enter manually)...</option>
                       </>
                     )}
                   </select>
+
+                  {isOtherAccessRole && !isSuperiorTarget && (
+                    <div className="mt-2 animate-in fade-in duration-150">
+                      <input
+                        type="text"
+                        required
+                        value={customAccessRole}
+                        onChange={(e) => setCustomAccessRole(e.target.value)}
+                        placeholder="Enter custom CRM access role..."
+                        className="w-full text-xs rounded-xl border border-purple-300 dark:border-purple-600 bg-purple-50/20 dark:bg-slate-800/80 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none font-medium"
+                        autoFocus
+                      />
+                      <div className="flex items-center justify-between mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                        <span>Saved for future selection</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsOtherAccessRole(false);
+                            setCustomAccessRole('');
+                          }}
+                          className="text-purple-600 dark:text-purple-400 hover:underline cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div>

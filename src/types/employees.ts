@@ -76,6 +76,23 @@ export const EMPLOYEE_ROLES: EmployeeRole[] = [
 
 export const MANAGERS: string[] = [];
 
+export const CRM_ACCESS_ROLES = [
+  'Super Admin',
+  'Admin',
+  'Project Manager',
+  'Tech Lead / Solutions Architect',
+  'Software Developer',
+  'DevOps / AWS Cloud Engineer',
+  'QA / Test Automation Engineer',
+  'UI/UX Designer',
+  'Technical Intern',
+  'Business Analyst',
+  'Sales Manager',
+  'Manager',
+  'Sales Executive',
+  'Employee',
+] as const;
+
 export type CrmAccessRole =
   | 'Super Admin'
   | 'Admin'
@@ -90,7 +107,8 @@ export type CrmAccessRole =
   | 'Sales Manager'
   | 'Manager'
   | 'Sales Executive'
-  | 'Employee';
+  | 'Employee'
+  | (string & {});
 
 export type WorkStatus = 'Working' | 'Break' | 'Logged Out' | 'Offline' | 'On Leave';
 
