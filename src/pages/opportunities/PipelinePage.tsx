@@ -680,9 +680,11 @@ export const PipelinePage: React.FC = () => {
                 proposalTarget.stage === 'Requirement Received';
               const updatedStage = shouldAdvance ? 'Proposal' : proposalTarget.stage;
               const updatedProb = shouldAdvance ? 60 : proposalTarget.probability;
-              await updateOpportunityStage(proposalTarget.id, {
-                stage: updatedStage,
-              });
+              if (shouldAdvance) {
+                await updateOpportunityStage(proposalTarget.id, {
+                  stage: updatedStage,
+                });
+              }
               setOpportunities((prev) =>
                 prev.map((o) =>
                   o.id === proposalTarget.id

@@ -42,16 +42,26 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
   const handleOpportunitySelect = (_oppId: string, opp: OpportunityRecord | null) => {
     setSelectedOpportunity(opp);
     if (opp) {
-      if (!name) setName(`${opp.companyName} - ${opp.service || 'Delivery'}`);
-      if (!companyName) setCompanyName(opp.companyName);
-      if (!clientName) setClientName(opp.contactName);
-      if (!clientEmail && opp.contactEmail) setClientEmail(opp.contactEmail);
-      if (!clientPhone && opp.contactPhone) setClientPhone(opp.contactPhone);
+      setName(`${opp.companyName} - ${opp.service || 'Delivery'}`);
+      setCompanyName(opp.companyName || '');
+      setClientName(opp.contactName || '');
+      setClientEmail(opp.contactEmail || '');
+      setClientPhone(opp.contactPhone || '');
       if (opp.service) setServiceType(opp.service);
       if (opp.finalValue || opp.estimatedValue) {
         setBudget(String(opp.finalValue && opp.finalValue > 0 ? opp.finalValue : opp.estimatedValue));
+      } else {
+        setBudget('');
       }
-      if (opp.requirement?.summary) setDescription(opp.requirement.summary);
+      setDescription(opp.requirement?.summary || '');
+    } else {
+      setName('');
+      setCompanyName('');
+      setClientName('');
+      setClientEmail('');
+      setClientPhone('');
+      setBudget('');
+      setDescription('');
     }
   };
 

@@ -118,6 +118,30 @@ const defaultServicesItems = (): ServicesLineItem[] => [
   },
 ];
 
+const DEFAULT_SUMMARY_TEXT = 'Formal commercial quotation and technical proposal prepared by TechnoKraft Services LLP.';
+const DEFAULT_TIMELINE_TEXT = '12 Weeks delivery schedule';
+
+const parseLeadBudgetAmount = (budgetRange?: string): number => {
+  if (!budgetRange || !budgetRange.trim()) return 250000;
+  const b = budgetRange.trim().toLowerCase();
+  if (b.includes('flexible') || b.includes('negotiable') || b.includes('tbd')) return 250000;
+  const crMatch = b.match(/([0-9]+(?:\.[0-9]+)?)\s*(?:cr|crore|crores)/);
+  if (crMatch) return Math.round(parseFloat(crMatch[1]) * 10000000);
+  const lMatch = b.match(/([0-9]+(?:\.[0-9]+)?)\s*(?:l|lac|lacs|lakh|lakhs)/);
+  if (lMatch) return Math.round(parseFloat(lMatch[1]) * 100000);
+  const kMatch = b.match(/([0-9]+(?:\.[0-9]+)?)\s*(?:k|thousand)/);
+  if (kMatch) return Math.round(parseFloat(kMatch[1]) * 1000);
+  const firstPart = b.split(/[-–—]|\bto\b/)[0].trim();
+  const cleanNumber = firstPart.replace(/[^0-9.]/g, '').trim();
+  if (cleanNumber) {
+    const val = parseFloat(cleanNumber);
+    if (!isNaN(val) && val > 0) {
+      return val <= 500 ? Math.round(val * 100000) : Math.round(val);
+    }
+  }
+  return 250000;
+};
+
 const BILLING_CYCLES = ['monthly', 'yearly', 'quarterly', 'one-time'] as const;
 const PROVIDERS = ['AWS', 'GCP', 'Azure', 'DigitalOcean', 'Hostinger', 'Other'] as const;
 
@@ -232,6 +256,21 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
   const servicesSubtotal = servicesItems.reduce((s, i) => s + i.totalCost, 0);
   const grandTotal = devAmount + (hostingEnabled ? hostingSubtotal : 0) + (servicesEnabled ? servicesSubtotal : 0);
 
+  const resetProposalFieldsToBlank = useCallback(() => {
+    setOpportunityName('');
+    setCompanyName('');
+    setContactName('');
+    setContactEmail('');
+    setContactPhone('');
+    setLeadCode(undefined);
+    setService('Custom Software Development');
+    setOwnerName('Sales Team');
+    setDevAmount(250000);
+    setMilestones(defaultMilestones(250000));
+    setSummary(DEFAULT_SUMMARY_TEXT);
+    setTimelineDescription(DEFAULT_TIMELINE_TEXT);
+  }, []);
+
   // ── Init ────────────────────────────────────────────────────────────────────
   useEffect(() => {
     if (!isOpen) return;
@@ -297,53 +336,69 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
       setSourceTab('opportunity');
       setSelectedOppId('');
       setSelectedLeadId('');
-      setOpportunityName('');
-      setCompanyName('');
-      setContactName('');
-      setContactEmail('');
-      setContactPhone('');
-      setLeadCode(undefined);
-      setService('Custom Software Development');
-      setOwnerName('Sales Team');
-      setDevAmount(250000);
-      setMilestones(defaultMilestones(250000));
-      setSummary('Formal commercial quotation and technical proposal prepared by TechnoKraft Services LLP.');
-      setTimelineDescription('12 Weeks delivery schedule');
+      resetProposalFieldsToBlank();
     }
-  }, [isOpen, opportunity, initialProposal]);
+  }, [isOpen, opportunity, initialProposal, resetProposalFieldsToBlank]);
 
   // ── Source handlers ─────────────────────────────────────────────────────────
+  const handleSourceTabChange = (nextTab: 'opportunity' | 'lead') => {
+    if (nextTab === sourceTab) return;
+    setSourceTab(nextTab);
+    setFormError(null);
+    if (nextTab === 'lead') {
+      setSelectedOppId('');
+    } else {
+      setSelectedLeadId('');
+    }
+  };
+
   const handleOpportunitySelected = (oppId: string, opp: OpportunityRecord | null) => {
     setSelectedOppId(oppId);
+    setSelectedLeadId('');
     if (opp) {
-      setOpportunityName(opp.name);
-      setCompanyName(opp.companyName);
-      setContactName(opp.contactName);
+      setOpportunityName(opp.name || '');
+      setCompanyName(opp.companyName || '');
+      setContactName(opp.contactName || '');
       setContactEmail(opp.contactEmail || '');
       setContactPhone((opp as any).contactPhone || '');
-      setLeadCode(opp.leadCode);
-      setService(opp.service);
+      setLeadCode(opp.leadCode || undefined);
+      setService(opp.service || 'Custom Software Development');
       setOwnerName(opp.owner?.name || 'Sales Team');
-      const val = opp.estimatedValue || devAmount || 250000;
+      const val = opp.estimatedValue && opp.estimatedValue > 0 ? opp.estimatedValue : 250000;
       handleDevAmountChange(val);
-      if (opp.requirement?.summary) setSummary(opp.requirement.summary);
-      if (opp.requirement?.timeline) setTimelineDescription(opp.requirement.timeline);
+      setSummary(
+        opp.requirement?.summary?.trim() ||
+          `Commercial quotation and technical scope package for ${opp.name} (${opp.companyName}).`
+      );
+      setTimelineDescription(opp.requirement?.timeline?.trim() || DEFAULT_TIMELINE_TEXT);
+    } else {
+      resetProposalFieldsToBlank();
     }
   };
 
   const handleLeadSelected = (leadIdStr: string, leadObj: Lead | null) => {
     setSelectedLeadId(leadIdStr);
+    setSelectedOppId('');
     if (leadObj) {
-      setCompanyName(leadObj.company?.name || '');
+      const compName = leadObj.company?.name || '';
+      const svcName = leadObj.service || 'Custom Software Development';
+      setCompanyName(compName);
       setContactName(leadObj.contact?.name || '');
       setContactEmail(leadObj.contact?.email || '');
       setContactPhone((leadObj.contact as any)?.phone || '');
-      setLeadCode(leadObj.leadCode);
-      setService(leadObj.service || 'Custom Software Development');
-      setOpportunityName(`${leadObj.company?.name || 'Client'} - ${leadObj.service || 'Solution'}`);
+      setLeadCode(leadObj.leadCode || undefined);
+      setService(svcName);
+      setOpportunityName(`${compName || 'Client'} - ${svcName}`);
       setOwnerName(leadObj.assignedEmployee?.name || 'Sales Team');
-      if (leadObj.requirement?.summary) setSummary(leadObj.requirement.summary);
-      if (leadObj.requirement?.expectedTimeline) setTimelineDescription(leadObj.requirement.expectedTimeline);
+      const parsedVal = parseLeadBudgetAmount(leadObj.requirement?.budgetRange);
+      handleDevAmountChange(parsedVal);
+      setSummary(
+        leadObj.requirement?.summary?.trim() ||
+          `Commercial quotation and technical scope package for ${compName || 'Client'} (${svcName}).`
+      );
+      setTimelineDescription(leadObj.requirement?.expectedTimeline?.trim() || DEFAULT_TIMELINE_TEXT);
+    } else {
+      resetProposalFieldsToBlank();
     }
   };
 
@@ -470,10 +525,16 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
     setFormError(null);
     const nowIso = new Date().toISOString().slice(0, 10);
 
+    const resolvedOpportunityId =
+      initialProposal?.opportunityId ||
+      opportunity?.id ||
+      (sourceTab === 'opportunity' ? selectedOppId : '') ||
+      '';
+
     const proposalRecord: ProposalRecord = {
       id: initialProposal?.id || String(Date.now()),
       proposalCode,
-      opportunityId: initialProposal?.opportunityId || opportunity?.id || selectedOppId || selectedLeadId || String(Date.now()),
+      opportunityId: resolvedOpportunityId,
       opportunityName: opportunityName.trim(),
       companyName: companyName.trim(),
       contactName: contactName.trim(),
@@ -617,11 +678,11 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
               <div className="flex items-center justify-between">
                 <span className="font-bold text-slate-700 dark:text-slate-300 text-xs">Proposal Target Source:</span>
                 <div className="inline-flex bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold">
-                  <button type="button" onClick={() => setSourceTab('opportunity')}
+                  <button type="button" onClick={() => handleSourceTabChange('opportunity')}
                     className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md transition-all cursor-pointer ${sourceTab === 'opportunity' ? 'bg-white dark:bg-slate-700 text-[#5B4DB7] dark:text-purple-300 shadow-xs font-bold' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}`}>
                     <TrendingUp className="w-3.5 h-3.5" /><span>Active Opportunities</span>
                   </button>
-                  <button type="button" onClick={() => setSourceTab('lead')}
+                  <button type="button" onClick={() => handleSourceTabChange('lead')}
                     className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md transition-all cursor-pointer ${sourceTab === 'lead' ? 'bg-white dark:bg-slate-700 text-[#5B4DB7] dark:text-purple-300 shadow-xs font-bold' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}`}>
                     <Database className="w-3.5 h-3.5" /><span>CRM Leads</span>
                   </button>

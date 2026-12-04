@@ -1055,10 +1055,10 @@ export const AddLeadPage: React.FC = () => {
                 />
               </div>
 
-              {/* Email (Required) */}
+              {/* Email (Optional if Phone is provided) */}
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Corporate Email <span className="text-rose-500">*</span>
+                  Corporate Email <span className="text-[10px] font-normal text-slate-400">(Optional if phone provided)</span>
                 </label>
                 <input
                   type="email"
