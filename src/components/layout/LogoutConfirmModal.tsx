@@ -16,6 +16,7 @@ import { useLiveWorkingTime } from '../../utils/workingHoursUtils';
 import { LogoutTaskCheckResponse } from '../../types/projects';
 import { checkLogoutTaskEligibility } from '../../services/dailyTaskUpdateService';
 import { PendingDailyUpdatesModal } from '../projects/PendingDailyUpdatesModal';
+import { isSuperAdminOrSystemAdmin } from '../../utils/securityUtils';
 
 interface LogoutConfirmModalProps {
   isOpen: boolean;
@@ -30,14 +31,23 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
   onConfirm,
   user,
 }) => {
+  const bypassTaskCheck = isSuperAdminOrSystemAdmin(user);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [phase, setPhase] = useState<'checking' | 'pending_tasks' | 'ready'>('checking');
+  const [phase, setPhase] = useState<'checking' | 'pending_tasks' | 'ready'>(
+    bypassTaskCheck ? 'ready' : 'checking'
+  );
   const [taskCheck, setTaskCheck] = useState<LogoutTaskCheckResponse | null>(null);
   const [checkError, setCheckError] = useState<string | null>(null);
   const [justClearedUpdates, setJustClearedUpdates] = useState(false);
   const liveWorking = useLiveWorkingTime(user, 1000);
 
   const runTaskCheck = useCallback(async () => {
+    if (bypassTaskCheck) {
+      setPhase('ready');
+      setTaskCheck(null);
+      setCheckError(null);
+      return;
+    }
     setPhase('checking');
     setCheckError(null);
     setJustClearedUpdates(false);
@@ -54,7 +64,7 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
       setCheckError(err?.message || 'Unable to verify assigned tasks right now.');
       setPhase('ready');
     }
-  }, []);
+  }, [bypassTaskCheck]);
 
   useEffect(() => {
     if (isOpen) {
@@ -93,7 +103,7 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
     }
   };
 
-  if (phase === 'pending_tasks' && taskCheck) {
+  if (phase === 'pending_tasks' && taskCheck && !bypassTaskCheck) {
     return (
       <PendingDailyUpdatesModal
         isOpen={isOpen}
@@ -171,8 +181,8 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
 
             {/* Modal Content */}
             <div className="p-6 space-y-4">
-              {/* Task Update Verification Status Banner */}
-              {checkError ? (
+              {/* Task Update Verification Status Banner (hidden for Super Admin & System Administrator) */}
+              {!bypassTaskCheck && (checkError ? (
                 <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 flex items-center justify-between gap-2 text-xs text-amber-800 dark:text-amber-300">
                   <span>{checkError}</span>
                   <button
@@ -212,7 +222,7 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
                     </button>
                   )}
                 </div>
-              ) : null}
+              ) : null)}
 
               {/* Warning Message Box */}
               <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 flex items-start gap-3">

@@ -40,8 +40,10 @@ import {
 import { fetchProjects } from '../../services/projectService';
 import { fetchEmployees } from '../../services/employeeService';
 import { EmployeeAvatar } from '../../components/common/EmployeeAvatar';
+import { EmployeeSelect } from '../../components/common/EmployeeSelect';
 import { TaskDetailsModal } from '../../components/projects/TaskDetailsModal';
 import { KANBAN_STAGE_OPTIONS } from '../../components/projects/DailyTaskUpdateModal';
+import { useAuth } from '../../context/AuthContext';
 
 const DATE_PRESETS: { id: NonNullable<SuperAdminTrackerQueryParams['datePreset']>; label: string }[] = [
   { id: 'TODAY', label: 'Today' },
@@ -52,6 +54,7 @@ const DATE_PRESETS: { id: NonNullable<SuperAdminTrackerQueryParams['datePreset']
 ];
 
 export const SuperAdminDailyTasksPage: React.FC = () => {
+  const { user: authUser } = useAuth();
   const [data, setData] = useState<SuperAdminDailyTrackerResponse | null>(null);
   const [projects, setProjects] = useState<DeliveryProjectRecord[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -85,7 +88,7 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
   useEffect(() => {
     Promise.all([
       fetchProjects().catch(() => []),
-      fetchEmployees({ size: 200 }).catch(() => ({ content: [] })),
+      fetchEmployees({ status: 'all', size: 300 }).catch(() => ({ content: [] })),
     ]).then(([projList, empRes]) => {
       setProjects(projList || []);
       setEmployees(empRes?.content || []);
@@ -298,59 +301,278 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
   const handleExportPdfReport = () => {
     if (!data) return;
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+
+    const selectedEmpObj =
+      employeeId !== 'ALL' ? employees.find((e) => String(e.id) === employeeId) : null;
+    const empLabel =
+      employeeId === 'ALL'
+        ? 'All Employees'
+        : selectedEmpObj
+        ? `${selectedEmpObj.name} (${selectedEmpObj.employeeCode})`
+        : `Employee #${employeeId}`;
+
+    const selectedProjObj =
+      projectId !== 'ALL' && projectId !== 'NONE'
+        ? projects.find((p) => String(p.id) === projectId)
+        : null;
+    const projLabel =
+      projectId === 'ALL'
+        ? 'All Projects'
+        : projectId === 'NONE'
+        ? 'General / Intern Work'
+        : selectedProjObj
+        ? `[${selectedProjObj.projectCode}] ${selectedProjObj.name}`
+        : `Project #${projectId}`;
+
+    const presetLabel = DATE_PRESETS.find((p) => p.id === datePreset)?.label || datePreset;
+    const stageLabel =
+      taskStatus === 'ALL'
+        ? 'All Stages'
+        : KANBAN_STAGE_OPTIONS.find((s) => s.value === taskStatus)?.label || taskStatus;
+    const typeLabel =
+      updateType === 'ALL' ? 'All Update Types' : getUpdateTypeMeta(updateType).label;
+    const compLabel =
+      complianceFilter === 'MISSING'
+        ? 'Missing Update Only'
+        : complianceFilter === 'UPDATED'
+        ? 'Updated Only'
+        : 'All Employees';
+
+    // Header
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(14);
-    doc.text('TechnoKraft Services LLP — Daily Task Updates & Team Compliance Report', 14, 15);
+    doc.setTextColor(30, 41, 59);
+    doc.text('TechnoKraft Services LLP — Daily Task Updates & Team Report', 14, 14);
+
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
+    doc.setFontSize(8.5);
+    doc.setTextColor(100, 116, 139);
+    const genTime = new Date().toLocaleString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
     doc.text(
-      `Period: ${data.dateFrom} to ${data.dateTo}   |   Updates Logged: ${summary?.totalUpdates ?? 0}   |   Hours Logged: ${summary?.totalHoursLogged ?? 0}h   |   Employees Missing Updates: ${summary?.employeesMissingUpdateCount ?? 0}`,
+      `Generated: ${genTime} IST${authUser?.name ? ` • By: ${authUser.name}` : ''}`,
+      pageWidth - 14,
       14,
-      22
+      { align: 'right' }
     );
 
-    autoTable(doc, {
-      startY: 28,
-      head: [['Date', 'Employee', 'Project', 'Task', 'Type', 'Stage', 'Hours', 'Work Summary / Reason']],
-      body: updates.map((u) => [
-        u.updateDate,
-        `${u.employeeName}${u.department ? ` (${u.department})` : ''}`,
-        u.projectName || 'General',
-        `${u.taskKey} - ${u.taskTitle}`,
-        u.updateType,
-        u.taskStatus,
-        `${u.hoursSpent ?? 0}h (${u.progressPercent ?? 0}%)`,
-        [u.workSummary, u.reason && u.reason !== u.workSummary ? `Reason: ${u.reason}` : '']
-          .filter(Boolean)
-          .join(' | '),
-      ]),
-      styles: { fontSize: 7.5, cellPadding: 2 },
-      headStyles: { fillColor: [91, 77, 183] },
-    });
+    // Applied Filters Summary Box
+    const filterLines = [
+      `Date: ${data.dateFrom} to ${data.dateTo} (${presetLabel})   |   Employee: ${empLabel}   |   Project: ${projLabel}`,
+      `Department: ${department === 'ALL' ? 'All Departments' : department}   |   Update Type: ${typeLabel}   |   Kanban Stage: ${stageLabel}   |   Compliance: ${compLabel}${
+        debouncedSearch.trim() ? `   |   Search: "${debouncedSearch.trim()}"` : ''
+      }`,
+    ];
+    doc.setFillColor(245, 243, 255);
+    doc.setDrawColor(221, 214, 254);
+    doc.roundedRect(14, 18, pageWidth - 28, 13, 2, 2, 'FD');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(91, 77, 183);
+    doc.text('APPLIED FILTERS:', 17, 23);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(51, 65, 85);
+    doc.text(filterLines[0], 48, 23);
+    doc.text(filterLines[1], 17, 28.5);
 
-    const missingList = complianceRows.filter((c) => c.missingUpdateCount > 0);
-    if (missingList.length > 0) {
-      const nextY = ((doc as any).lastAutoTable?.finalY || 30) + 10;
+    // Filtered Metrics Summary
+    const filteredHours =
+      Math.round(updates.reduce((acc, u) => acc + (u.hoursSpent || 0), 0) * 100) / 100;
+    const filteredCompleted = updates.filter((u) => u.updateType === 'COMPLETED').length;
+    const filteredBlockedOrSkip = updates.filter(
+      (u) => u.updateType === 'BLOCKED' || u.updateType === 'NO_WORK_TODAY'
+    ).length;
+    const filteredHalfOrLeave = updates.filter(
+      (u) => u.updateType === 'HALF_DAY' || u.updateType === 'ON_LEAVE'
+    ).length;
+    const missingRows = complianceRows.filter((c) => c.missingUpdateCount > 0);
+    const totalPendingTasksInFilter = missingRows.reduce(
+      (sum, c) => sum + c.missingUpdateCount,
+      0
+    );
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(30, 41, 59);
+    doc.text(
+      `Summary (Filtered):  Updates: ${updates.length}   |   Hours Logged: ${filteredHours}h   |   Completed: ${filteredCompleted}   |   Blocked / Skip: ${filteredBlockedOrSkip}   |   Half-Day / Leave: ${filteredHalfOrLeave}   |   Compliance Rows: ${complianceRows.length} (${missingRows.length} missing, ${totalPendingTasksInFilter} pending task(s))`,
+      14,
+      36.5
+    );
+
+    let cursorY = 42;
+
+    const renderUpdatesSection = () => {
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(11);
-      doc.text('Employees With Missing Task Updates', 14, nextY);
+      doc.setFontSize(10.5);
+      doc.setTextColor(30, 41, 59);
+      doc.text(`Filtered Daily Task Updates (${updates.length})`, 14, cursorY);
+      cursorY += 3;
+
+      if (updates.length === 0) {
+        doc.setFont('helvetica', 'italic');
+        doc.setFontSize(8.5);
+        doc.setTextColor(100, 116, 139);
+        doc.text('No daily task updates match the currently applied filters.', 14, cursorY + 4);
+        cursorY += 11;
+        return;
+      }
+
       autoTable(doc, {
-        startY: nextY + 4,
-        head: [['Employee', 'Department', 'Attendance', 'Active Tasks', 'Missing Count', 'Pending Task Keys']],
-        body: missingList.map((c) => [
-          `${c.employeeName} (${c.employeeCode || ''})`,
+        startY: cursorY,
+        head: [['Date', 'Employee / Dept', 'Project', 'Task Key & Title', 'Outcome', 'Stage', 'Progress / Hrs', 'Work Summary / Reason / Next Plan']],
+        body: updates.map((u) => [
+          u.updateDate,
+          `${u.employeeName}${u.department ? `\n(${u.department})` : ''}${u.attendanceStatus ? `\n[${u.attendanceStatus}]` : ''}`,
+          u.projectName || 'General / Intern',
+          `${u.taskKey}\n${u.taskTitle}`,
+          `${getUpdateTypeMeta(u.updateType).shortLabel}${u.isOnLeave ? ' (Leave)' : u.isHalfDay ? ' (Half Day)' : ''}`,
+          (u.taskStatus || '').replace('_', ' '),
+          `${u.progressPercent ?? 0}%\n${u.hoursSpent ?? 0}h`,
+          [
+            u.workSummary,
+            u.reason && u.reason !== u.workSummary ? `Reason: ${u.reason}` : '',
+            u.blockers ? `Blocker: ${u.blockers}` : '',
+            u.nextPlan ? `Next: ${u.nextPlan}` : '',
+          ]
+            .filter(Boolean)
+            .join('\n'),
+        ]),
+        styles: { fontSize: 7.5, cellPadding: 2, overflow: 'linebreak' },
+        headStyles: { fillColor: [91, 77, 183], textColor: 255 },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+        columnStyles: {
+          0: { cellWidth: 22 },
+          1: { cellWidth: 34 },
+          2: { cellWidth: 32 },
+          3: { cellWidth: 42 },
+          4: { cellWidth: 24 },
+          5: { cellWidth: 24 },
+          6: { cellWidth: 20 },
+        },
+      });
+      cursorY = ((doc as any).lastAutoTable?.finalY || cursorY) + 9;
+    };
+
+    const renderComplianceSection = () => {
+      if (complianceRows.length === 0) return;
+      if (cursorY > pageHeight - 40) {
+        doc.addPage();
+        cursorY = 16;
+      }
+      const isMissingOnly = complianceFilter === 'MISSING';
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10.5);
+      doc.setTextColor(isMissingOnly ? 185 : 30, isMissingOnly ? 28 : 41, isMissingOnly ? 28 : 59);
+      doc.text(
+        isMissingOnly
+          ? `Employees With Missing Task Updates (${complianceRows.length})`
+          : `Filtered Team Compliance Summary (${complianceRows.length})`,
+        14,
+        cursorY
+      );
+      cursorY += 3;
+
+      autoTable(doc, {
+        startY: cursorY,
+        head: [['Employee', 'Department', 'Attendance / Work', 'Status', 'Assigned', 'Updated', 'Missing', 'Hours', 'Pending Tasks / Latest Update']],
+        body: complianceRows.map((c) => [
+          `${c.employeeName}\n(${c.employeeCode || '-'})`,
           c.department || '-',
-          c.attendanceStatus || '-',
+          `${c.attendanceStatus || '-'}\n${c.workStatus || '-'}`,
+          c.complianceStatus.replace('_', ' '),
           String(c.activeAssignedCount),
+          String(c.updatedCount),
           String(c.missingUpdateCount),
-          (c.missingTasks || []).map((t) => t.taskKey).join(', '),
+          `${c.hoursLogged}h`,
+          [
+            c.missingTasks && c.missingTasks.length > 0
+              ? `Pending: ${c.missingTasks.map((t) => `${t.taskKey} (${t.title})`).join(', ')}`
+              : '',
+            c.latestUpdateSummary ? `Latest: ${c.latestUpdateSummary}` : '',
+          ]
+            .filter(Boolean)
+            .join('\n'),
+        ]),
+        styles: { fontSize: 7.5, cellPadding: 2, overflow: 'linebreak' },
+        headStyles: { fillColor: isMissingOnly ? [220, 38, 38] : [30, 64, 175], textColor: 255 },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+      });
+      cursorY = ((doc as any).lastAutoTable?.finalY || cursorY) + 9;
+    };
+
+    const renderProjectBreakdownSection = () => {
+      if (projectBreakdown.length === 0) return;
+      if (cursorY > pageHeight - 40) {
+        doc.addPage();
+        cursorY = 16;
+      }
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10.5);
+      doc.setTextColor(30, 41, 59);
+      doc.text(`Project-Wise Filtered Breakdown (${projectBreakdown.length})`, 14, cursorY);
+      cursorY += 3;
+
+      autoTable(doc, {
+        startY: cursorY,
+        head: [['Project Code', 'Project Name', 'Updates Logged', 'Completed', 'Blocked / No Work', 'Total Hours']],
+        body: projectBreakdown.map((pb) => [
+          pb.code,
+          pb.name,
+          String(pb.updates),
+          String(pb.completed),
+          String(pb.blockedOrNoWork),
+          `${pb.hours}h`,
         ]),
         styles: { fontSize: 7.5, cellPadding: 2 },
-        headStyles: { fillColor: [220, 38, 38] },
+        headStyles: { fillColor: [15, 118, 110], textColor: 255 },
       });
+    };
+
+    // Order sections based on applied compliance filter / active tab
+    if (complianceFilter === 'MISSING' || activeTab === 'COMPLIANCE') {
+      renderComplianceSection();
+      if (updates.length > 0) {
+        renderUpdatesSection();
+      }
+      if (complianceFilter !== 'MISSING') {
+        renderProjectBreakdownSection();
+      }
+    } else {
+      renderUpdatesSection();
+      renderComplianceSection();
+      renderProjectBreakdownSection();
     }
 
-    doc.save(`Daily_Task_Report_${data.dateFrom}_to_${data.dateTo}.pdf`);
+    // Add Page Footer across all pages
+    const totalPages = doc.getNumberOfPages();
+    for (let i = 1; i <= totalPages; i++) {
+      doc.setPage(i);
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.2);
+      doc.line(14, pageHeight - 10, pageWidth - 14, pageHeight - 10);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text('TechnoKraft CRM • Filtered Daily Task Report', 14, pageHeight - 6);
+      doc.text(`Page ${i} of ${totalPages}`, pageWidth - 14, pageHeight - 6, { align: 'right' });
+    }
+
+    const filterTagParts = [
+      data.dateFrom === data.dateTo ? data.dateFrom : `${data.dateFrom}_to_${data.dateTo}`,
+      selectedEmpObj ? selectedEmpObj.employeeCode || selectedEmpObj.name.replace(/\s+/g, '_') : null,
+      complianceFilter !== 'ALL' ? complianceFilter : null,
+      updateType !== 'ALL' ? updateType : null,
+    ].filter(Boolean);
+
+    doc.save(`Daily_Task_Report_${filterTagParts.join('_')}.pdf`);
   };
 
   const getComplianceBadge = (row: EmployeeDailyComplianceRecord) => {
@@ -640,19 +862,26 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
             )}
           </div>
 
-          {/* Employee Filter */}
-          <select
-            value={employeeId}
-            onChange={(e) => setEmployeeId(e.target.value)}
-            className="px-2.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-slate-200"
-          >
-            <option value="ALL">All Employees</option>
-            {employees.map((emp) => (
-              <option key={emp.id} value={String(emp.id)}>
-                {emp.name} ({emp.employeeCode})
-              </option>
-            ))}
-          </select>
+          {/* Employee Typeahead Search Selector */}
+          <div className="min-w-0">
+            <EmployeeSelect
+              value={employeeId === 'ALL' ? '' : employeeId}
+              valueField="id"
+              employeesList={employees}
+              includeInactive={true}
+              showAllOption="All Employees"
+              placeholder="Search Employee..."
+              allowEmpty={true}
+              showCodeInLabel={true}
+              showRoleInLabel={false}
+              align="left"
+              onChange={(e: any) => {
+                const val = typeof e === 'string' ? e : e?.target?.value;
+                setEmployeeId(val ? String(val) : 'ALL');
+              }}
+              className="bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 rounded-xl"
+            />
+          </div>
 
           {/* Project Filter */}
           <select

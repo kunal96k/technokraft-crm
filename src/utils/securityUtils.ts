@@ -106,6 +106,26 @@ export const isCurrentUserSuperAdmin = (currentUser?: SecurityUserLike | null): 
 };
 
 /**
+ * Checks if user belongs to Super Admin or System Administrator roles
+ * (used where administrative accounts are exempt from employee task/logout workflows).
+ */
+export const isSuperAdminOrSystemAdmin = (entity?: SecurityUserLike | null): boolean => {
+  if (!entity) return false;
+  if (isSuperAdminRecord(entity) || isSuperiorSuperAdmin(entity)) return true;
+  const ar = (entity.accessRole || '').trim().toLowerCase();
+  const r = (entity.role || '').trim().toLowerCase();
+  return (
+    ar === 'system administrator' ||
+    ar === 'system admin' ||
+    r === 'super admin' ||
+    r === 'superadmin' ||
+    r === 'super_admin' ||
+    r === 'system administrator' ||
+    r === 'system admin'
+  );
+};
+
+/**
  * Returns true if the target record should be blurred/masked for the current user
  * for security & confidentiality reasons.
  */

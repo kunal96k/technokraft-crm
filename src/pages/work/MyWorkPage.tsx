@@ -43,9 +43,11 @@ import {
 import { TaskDetailsModal } from '../../components/projects/TaskDetailsModal';
 import { DailyTaskUpdateModal } from '../../components/projects/DailyTaskUpdateModal';
 import { PendingDailyUpdatesModal } from '../../components/projects/PendingDailyUpdatesModal';
+import { isSuperAdminOrSystemAdmin } from '../../utils/securityUtils';
 
 export const MyWorkPage: React.FC = () => {
   const { user } = useAuth();
+  const isAdminExempt = isSuperAdminOrSystemAdmin(user);
   const userName = user?.name || 'Team Member';
   const userRole = user?.role || user?.accessRole || 'Developer / Intern';
   const employeeId = user?.id ? Number(user.id) : undefined;
@@ -240,8 +242,8 @@ export const MyWorkPage: React.FC = () => {
         }
       />
 
-      {/* Today's Daily Task Compliance Banner */}
-      {(() => {
+      {/* Today's Daily Task Compliance Banner (hidden for Super Admin & System Administrator when idle) */}
+      {!isAdminExempt && (() => {
         const activeList = tasks.filter((t) => t.status !== 'COMPLETED');
         const updatedActiveCount = activeList.filter((t) => Boolean(t.todayUpdate)).length;
         const pendingCount = activeList.length - updatedActiveCount;
@@ -630,7 +632,7 @@ export const MyWorkPage: React.FC = () => {
                       </span>
                     </div>
                   );
-                })() : task.status !== 'COMPLETED' ? (
+                })() : task.status !== 'COMPLETED' && !isAdminExempt ? (
                   <div className="mt-1 flex items-center gap-1.5">
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
                       Pending Today&apos;s Update (Required before logout)

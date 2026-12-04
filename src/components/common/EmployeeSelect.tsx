@@ -22,6 +22,8 @@ export interface EmployeeSelectProps
   align?: 'left' | 'right' | 'auto' | 'full';
   dropdownClassName?: string;
   onSelectEmployee?: (employee: Employee | null) => void;
+  employeesList?: Employee[];
+  includeInactive?: boolean;
 }
 
 export const EmployeeSelect: React.FC<EmployeeSelectProps> = ({
@@ -41,11 +43,15 @@ export const EmployeeSelect: React.FC<EmployeeSelectProps> = ({
   align = 'auto',
   dropdownClassName = '',
   onSelectEmployee,
+  employeesList,
+  includeInactive = false,
   disabled = false,
   name = '',
   id,
 }) => {
-  const { employees, isLoading } = useActiveEmployees();
+  const { employees: hookEmployees, isLoading: hookLoading } = useActiveEmployees();
+  const employees = employeesList && employeesList.length > 0 ? employeesList : hookEmployees;
+  const isLoading = employeesList && employeesList.length > 0 ? false : hookLoading;
 
   // Dropdown open state
   const [isOpen, setIsOpen] = useState(false);
@@ -148,20 +154,22 @@ export const EmployeeSelect: React.FC<EmployeeSelectProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isOpen]);
 
-  // 1. FILTER TO ACTIVE EMPLOYEES ONLY (Strictly exclude Inactive, Suspended, or Deleted)
+  // 1. FILTER EMPLOYEES (Active by default, or all if includeInactive is set)
   const activeEmployees = useMemo(() => {
     return employees.filter((emp) => {
-      const isActive =
-        (emp.status === 'Active' || !emp.status) &&
-        !emp.isDeleted &&
-        emp.status !== 'Inactive' &&
-        emp.status !== 'Suspended';
-      if (!isActive) return false;
+      if (emp.isDeleted) return false;
+      if (!includeInactive) {
+        const isActive =
+          (emp.status === 'Active' || !emp.status) &&
+          emp.status !== 'Inactive' &&
+          emp.status !== 'Suspended';
+        if (!isActive) return false;
+      }
       if (roleFilter && emp.role !== roleFilter && emp.accessRole !== roleFilter) return false;
       if (departmentFilter && emp.department !== departmentFilter) return false;
       return true;
     });
-  }, [employees, roleFilter, departmentFilter]);
+  }, [employees, includeInactive, roleFilter, departmentFilter]);
 
   const getOptionValue = useCallback(
     (emp: Employee): string => {
@@ -444,7 +452,7 @@ export const EmployeeSelect: React.FC<EmployeeSelectProps> = ({
             <div className="flex items-center justify-between px-1 pt-1.5 text-[10px] text-slate-400 dark:text-slate-500">
               <span className="flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                Active Employees Only
+                {includeInactive ? 'All Employees' : 'Active Employees Only'}
               </span>
               <span>
                 {filteredActiveEmployees.length} of {activeEmployees.length} available
