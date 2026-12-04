@@ -20,6 +20,7 @@ interface ProjectColumnProps {
   onMoveStage?: (id: number, newStage: TaskStatus, defectNotes?: string) => void;
   onDelete?: (task: ProjectTaskRecord) => void;
   onQuickAdd?: (status: TaskStatus) => void;
+  onOpenDailyUpdate?: (task: ProjectTaskRecord) => void;
 }
 
 export const ProjectColumn: React.FC<ProjectColumnProps> = ({
@@ -29,6 +30,7 @@ export const ProjectColumn: React.FC<ProjectColumnProps> = ({
   onMoveStage,
   onDelete,
   onQuickAdd,
+  onOpenDailyUpdate,
 }) => {
   const { setNodeRef, isOver } = useDroppable({
     id: column.id,
@@ -108,6 +110,7 @@ export const ProjectColumn: React.FC<ProjectColumnProps> = ({
               onSelectTask={onSelectTask}
               onMoveStage={onMoveStage}
               onDelete={onDelete}
+              onOpenDailyUpdate={onOpenDailyUpdate}
             />
           ))
         )}

@@ -18,6 +18,7 @@ interface ProjectBoardProps {
   onSelectTask: (task: ProjectTaskRecord) => void;
   onDelete: (task: ProjectTaskRecord) => void;
   onQuickAdd: (status: TaskStatus) => void;
+  onOpenDailyUpdate?: (task: ProjectTaskRecord) => void;
 }
 
 export const WORKFLOW_COLUMNS_CONFIG: ProjectColumnDef[] = [
@@ -93,6 +94,7 @@ export const ProjectBoard: React.FC<ProjectBoardProps> = ({
   onSelectTask,
   onDelete,
   onQuickAdd,
+  onOpenDailyUpdate,
 }) => {
   const [activeId, setActiveId] = useState<string | null>(null);
 
@@ -155,6 +157,7 @@ export const ProjectBoard: React.FC<ProjectBoardProps> = ({
                 onMoveStage={onMoveStage}
                 onDelete={onDelete}
                 onQuickAdd={onQuickAdd}
+                onOpenDailyUpdate={onOpenDailyUpdate}
               />
             );
           })}

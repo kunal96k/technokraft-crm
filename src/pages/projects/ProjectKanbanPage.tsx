@@ -14,6 +14,7 @@ import {
   Loader2,
   CheckSquare,
   ShieldAlert,
+  ClipboardCheck,
 } from 'lucide-react';
 import {
   DeliveryProjectRecord,
@@ -36,6 +37,10 @@ import { CreateTaskModal } from '../../components/projects/CreateTaskModal';
 import { TaskDetailsModal } from '../../components/projects/TaskDetailsModal';
 import { DefectNotesModal } from '../../components/projects/DefectNotesModal';
 import { DeleteTaskModal } from '../../components/projects/DeleteTaskModal';
+import { DailyTaskUpdateModal } from '../../components/projects/DailyTaskUpdateModal';
+import { getUpdateTypeMeta } from '../../services/dailyTaskUpdateService';
+import { useAuth } from '../../context/AuthContext';
+import { isCurrentUserSuperAdmin } from '../../utils/securityUtils';
 
 const ORDERED_STATUS_LIST: TaskStatus[] = [
   'BACKLOG',
@@ -49,6 +54,8 @@ const ORDERED_STATUS_LIST: TaskStatus[] = [
 ];
 
 export const ProjectKanbanPage: React.FC = () => {
+  const { user: authUser } = useAuth();
+  const isSuperAdmin = isCurrentUserSuperAdmin(authUser);
   const { id: routeProjectId } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -84,6 +91,9 @@ export const ProjectKanbanPage: React.FC = () => {
 
   // Delete modal state
   const [deleteTarget, setDeleteTarget] = useState<ProjectTaskRecord | null>(null);
+
+  // Daily update modal state
+  const [dailyUpdateTask, setDailyUpdateTask] = useState<ProjectTaskRecord | null>(null);
 
   // Sync routeProjectId with filters
   useEffect(() => {
@@ -376,6 +386,16 @@ export const ProjectKanbanPage: React.FC = () => {
               <span>My Tasks</span>
             </Link>
 
+            {isSuperAdmin && (
+              <Link
+                to="/projects/daily-updates"
+                className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 dark:hover:bg-purple-900/60 text-[#5B4DB7] dark:text-purple-300 border border-purple-200 dark:border-purple-800 rounded-xl text-xs font-semibold transition-colors shadow-2xs"
+              >
+                <ClipboardCheck className="w-3.5 h-3.5" />
+                <span>Daily Task Tracker</span>
+              </Link>
+            )}
+
             {/* Create Task Button */}
             <button
               type="button"
@@ -445,6 +465,7 @@ export const ProjectKanbanPage: React.FC = () => {
           onSelectTask={(task) => setSelectedTask(task)}
           onDelete={(task) => setDeleteTarget(task)}
           onQuickAdd={handleQuickAdd}
+          onOpenDailyUpdate={(task) => setDailyUpdateTask(task)}
         />
       ) : (
         /* List View Mode */
@@ -459,6 +480,7 @@ export const ProjectKanbanPage: React.FC = () => {
                 <th className="px-4 py-3">Assignee</th>
                 <th className="px-4 py-3">Priority</th>
                 <th className="px-4 py-3">Stage</th>
+                <th className="px-4 py-3">Today&apos;s Update</th>
                 <th className="px-4 py-3">Due Date</th>
                 <th className="px-4 py-3 text-right">Est. Hours</th>
               </tr>
@@ -466,7 +488,7 @@ export const ProjectKanbanPage: React.FC = () => {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
               {filteredTasks.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-center py-12 text-slate-400">
+                  <td colSpan={10} className="text-center py-12 text-slate-400">
                     No tasks match the active filters.
                   </td>
                 </tr>
@@ -532,6 +554,29 @@ export const ProjectKanbanPage: React.FC = () => {
                     <td className="px-4 py-3 font-semibold">
                       {task.status.replace('_', ' ')}
                     </td>
+                    <td
+                      className="px-4 py-3"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDailyUpdateTask(task);
+                      }}
+                    >
+                      {task.todayUpdate ? (() => {
+                        const meta = getUpdateTypeMeta(task.todayUpdate.updateType);
+                        return (
+                          <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded border ${meta.badgeClass}`}>
+                            {meta.shortLabel} ({task.todayUpdate.progressPercent ?? 0}%)
+                          </span>
+                        );
+                      })() : (
+                        <button
+                          type="button"
+                          className="text-[11px] font-semibold text-[#5B4DB7] hover:underline cursor-pointer"
+                        >
+                          + Log Today
+                        </button>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-slate-500">
                       {task.dueDate ? new Date(task.dueDate).toLocaleDateString() : '—'}
                     </td>
@@ -594,6 +639,17 @@ export const ProjectKanbanPage: React.FC = () => {
           onConfirm={handleConfirmDelete}
         />
       )}
+
+      {/* DAILY TASK UPDATE MODAL FROM KANBAN CARD/LIST */}
+      <DailyTaskUpdateModal
+        isOpen={!!dailyUpdateTask}
+        onClose={() => setDailyUpdateTask(null)}
+        task={dailyUpdateTask}
+        source="KANBAN_MODAL"
+        onSaved={() => {
+          loadTasks();
+        }}
+      />
     </div>
   );
 };

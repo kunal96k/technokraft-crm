@@ -1113,7 +1113,8 @@ export async function createProposalJsPdf(proposal: ProposalRecord): Promise<jsP
     textStartX,
     currentY + 12.2
   );
-  doc.text(COMPANY_INFO.address, textStartX, currentY + 15.8);
+  const addressBaselineY = currentY + 15.8;
+  doc.text(COMPANY_INFO.address, textStartX, addressBaselineY);
 
   // Right Side: Quotation Badge & Issue Date
   const proposalCode = proposal.proposalCode || 'PR-2026-9182';
@@ -1145,7 +1146,7 @@ export async function createProposalJsPdf(proposal: ProposalRecord): Promise<jsP
   doc.setTextColor(...slateTextColor);
   doc.text(`Issue Date: ${issueDate}`, pageWidth - margin, currentY + 14, { align: 'right' });
 
-  currentY = Math.max(currentY + 16, headerStartY + 16);
+  currentY = Math.max(addressBaselineY + 3.8, currentY + 19.6, headerStartY + 19.6);
 
   // Divider Line
   doc.setDrawColor(...borderColor);

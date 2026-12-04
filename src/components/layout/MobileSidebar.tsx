@@ -3,7 +3,7 @@ import { X, LogOut } from 'lucide-react';
 import { BrandLogo } from '../common/BrandLogo';
 import { SidebarSection } from './SidebarSection';
 import { SidebarItem } from './SidebarItem';
-import { NAVIGATION_CONFIG, canViewModule } from '../../config/navigation';
+import { NAVIGATION_CONFIG, filterVisibleNavigationItem } from '../../config/navigation';
 import { UserRole } from '../../types/navigation';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
@@ -107,9 +107,11 @@ export const MobileSidebar: React.FC<MobileSidebarProps> = ({
         {/* Scrollable Navigation */}
         <div className="flex-1 overflow-y-auto px-3 py-3 space-y-0.5">
           {NAVIGATION_CONFIG.map((section) => {
-            const visibleItems = section.items.filter((item) =>
-              canViewModule(item, currentRole, (authUser as any)?.allowedModules)
-            );
+            const visibleItems = section.items
+              .map((item) =>
+                filterVisibleNavigationItem(item, currentRole, (authUser as any)?.allowedModules)
+              )
+              .filter((item): item is NonNullable<typeof item> => item !== null);
 
             if (visibleItems.length === 0) return null;
 

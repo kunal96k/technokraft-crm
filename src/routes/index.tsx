@@ -21,6 +21,7 @@ import { OpportunityDetailsPage } from '../pages/opportunities/OpportunityDetail
 import { ProjectsListPage } from '../pages/projects/ProjectsListPage';
 import { ProjectDetailsPage } from '../pages/projects/ProjectDetailsPage';
 import { ProjectKanbanPage } from '../pages/projects/ProjectKanbanPage';
+import { SuperAdminDailyTasksPage } from '../pages/projects/SuperAdminDailyTasksPage';
 import { MyWorkPage } from '../pages/work/MyWorkPage';
 import { PerformanceReportPage } from '../pages/reports/PerformanceReportPage';
 import { EmployeePerformanceDetailPage } from '../pages/reports/EmployeePerformanceDetailPage';
@@ -78,6 +79,14 @@ export const AppRoutes: React.FC = () => {
         <Route path="/projects/:id" element={<ProjectDetailsPage />} />
         <Route path="/projects/board" element={<ProjectKanbanPage />} />
         <Route path="/projects/:id/board" element={<ProjectKanbanPage />} />
+        <Route
+          path="/projects/daily-updates"
+          element={
+            <ProtectedRoute requireSuperAdmin>
+              <SuperAdminDailyTasksPage />
+            </ProtectedRoute>
+          }
+        />
         <Route path="/work" element={<Navigate to="/work/my-tasks" replace />} />
         <Route path="/work/my-tasks" element={<MyWorkPage />} />
 

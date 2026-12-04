@@ -105,6 +105,16 @@ export const ProjectDetailsPage: React.FC = () => {
     loadData();
   }, [id]);
 
+  useEffect(() => {
+    const handleSync = () => loadData();
+    window.addEventListener('crm-tasks-updated', handleSync);
+    window.addEventListener('crm-daily-updates-updated', handleSync);
+    return () => {
+      window.removeEventListener('crm-tasks-updated', handleSync);
+      window.removeEventListener('crm-daily-updates-updated', handleSync);
+    };
+  }, [id]);
+
   const handleStatusChange = async (newStatus: string) => {
     if (!project || !id) return;
     try {

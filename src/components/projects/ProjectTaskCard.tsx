@@ -18,15 +18,18 @@ import {
   Check,
   UserCheck,
   Zap,
+  ClipboardCheck,
 } from 'lucide-react';
 import { ProjectTaskRecord, TaskStatus, TaskPriority, TaskType } from '../../types/projects';
 import { EmployeeAvatar } from '../common/EmployeeAvatar';
+import { getUpdateTypeMeta } from '../../services/dailyTaskUpdateService';
 
 interface ProjectTaskCardProps {
   task: ProjectTaskRecord;
   onSelectTask?: (task: ProjectTaskRecord) => void;
   onMoveStage?: (id: number, newStage: TaskStatus, defectNotes?: string) => void;
   onDelete?: (task: ProjectTaskRecord) => void;
+  onOpenDailyUpdate?: (task: ProjectTaskRecord) => void;
   isDragging?: boolean;
   isDragOverlay?: boolean;
   dragHandleProps?: Record<string, any>;
@@ -48,6 +51,7 @@ export const ProjectTaskCard: React.FC<ProjectTaskCardProps> = ({
   onSelectTask,
   onMoveStage,
   onDelete,
+  onOpenDailyUpdate,
   isDragging = false,
   isDragOverlay = false,
   dragHandleProps,
@@ -209,6 +213,20 @@ export const ProjectTaskCard: React.FC<ProjectTaskCardProps> = ({
                   <span>View / Edit Details</span>
                 </button>
 
+                {onOpenDailyUpdate && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMenu(false);
+                      onOpenDailyUpdate(task);
+                    }}
+                    className="w-full px-3 py-1.5 text-left text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-slate-700 flex items-center gap-2"
+                  >
+                    <ClipboardCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span>{task.todayUpdate ? 'Edit Today’s Update' : 'Log Today’s Update'}</span>
+                  </button>
+                )}
+
                 {/* Move Stage Submenu Trigger */}
                 <div className="relative">
                   <button
@@ -330,6 +348,34 @@ export const ProjectTaskCard: React.FC<ProjectTaskCardProps> = ({
           </div>
         )}
       </div>
+
+      {/* Synced Daily Task Update Preview */}
+      {task.todayUpdate ? (() => {
+        const meta = getUpdateTypeMeta(task.todayUpdate.updateType);
+        const snippet = task.todayUpdate.workSummary || task.todayUpdate.reason || '';
+        return (
+          <div className="mb-2 rounded-lg p-2 bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700/70 space-y-1">
+            <div className="flex items-center justify-between gap-1">
+              <span className={`inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded border ${meta.badgeClass}`}>
+                <ClipboardCheck className="w-2.5 h-2.5" />
+                Today: {meta.shortLabel}
+              </span>
+              <span className="text-[9px] font-mono font-bold text-slate-500 dark:text-slate-400">
+                {task.todayUpdate.progressPercent ?? 0}%{(task.todayUpdate.hoursSpent ?? 0) > 0 ? ` • ${task.todayUpdate.hoursSpent}h` : ''}
+              </span>
+            </div>
+            {snippet && (
+              <p className="text-[10px] text-slate-600 dark:text-slate-300 line-clamp-2 leading-snug">
+                {snippet}
+              </p>
+            )}
+          </div>
+        );
+      })() : task.latestDailyUpdate ? (
+        <div className="mb-2 flex items-center justify-between gap-1 text-[9px] text-slate-400 dark:text-slate-500 bg-slate-50/60 dark:bg-slate-900/40 px-2 py-1 rounded border border-slate-200/60 dark:border-slate-800">
+          <span className="truncate">Last log ({task.latestDailyUpdate.updateDate}): {task.latestDailyUpdate.workSummary || task.latestDailyUpdate.reason}</span>
+        </div>
+      ) : null}
 
       {/* Metadata Row: Assignee, Due Date, Est Hours */}
       <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-700/60 text-[11px]">

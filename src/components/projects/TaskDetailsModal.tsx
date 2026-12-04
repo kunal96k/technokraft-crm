@@ -24,11 +24,15 @@ import {
   Briefcase,
   UserCheck,
   Loader2,
+  ClipboardCheck,
+  Edit3,
 } from 'lucide-react';
 import { ProjectTaskRecord, TaskStatus, TaskCommentRecord } from '../../types/projects';
 import { EmployeeAvatar } from '../common/EmployeeAvatar';
 import { EmployeeSelect } from '../common/EmployeeSelect';
 import { updateTaskStatus, reassignTask, addTaskComment, uploadTaskAttachment, downloadTaskAttachment, fetchTaskById } from '../../services/taskService';
+import { submitDailyTaskUpdate, getUpdateTypeMeta } from '../../services/dailyTaskUpdateService';
+import { DailyTaskUpdateModal } from './DailyTaskUpdateModal';
 
 interface TaskDetailsModalProps {
   isOpen: boolean;
@@ -49,27 +53,45 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
 }) => {
   const [task, setTask] = React.useState<ProjectTaskRecord | null>(initialTask || null);
   const [isLoading, setIsLoading] = React.useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<'comments' | 'history' | 'files'>('comments');
+  const [activeTab, setActiveTab] = useState<'comments' | 'dailyUpdates' | 'history' | 'files'>('comments');
   const [commentText, setCommentText] = useState('');
+  const [syncCommentAsDaily, setSyncCommentAsDaily] = useState(false);
   const [isPostingComment, setIsPostingComment] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [revisionNotes, setRevisionNotes] = useState('');
   const [showRevisionInput, setShowRevisionInput] = useState(false);
   const [isUploadingFile, setIsUploadingFile] = useState(false);
+  const [isDailyModalOpen, setIsDailyModalOpen] = useState(false);
+
+  const reloadTaskDetails = React.useCallback((idToFetch: number) => {
+    fetchTaskById(idToFetch)
+      .then((data) => setTask(data))
+      .catch((err) => console.error('Failed to fetch task details:', err))
+      .finally(() => setIsLoading(false));
+  }, []);
 
   React.useEffect(() => {
+    const resolvedId = taskId || initialTask?.id;
     if (initialTask) {
       setTask(initialTask);
-    } else if (taskId && isOpen) {
-      setIsLoading(true);
-      fetchTaskById(taskId)
-        .then((data) => setTask(data))
-        .catch((err) => console.error('Failed to fetch task details:', err))
-        .finally(() => setIsLoading(false));
+    }
+    if (resolvedId && isOpen) {
+      if (!initialTask) setIsLoading(true);
+      reloadTaskDetails(resolvedId);
     } else if (!isOpen) {
       setTask(null);
+      setIsDailyModalOpen(false);
     }
-  }, [initialTask, taskId, isOpen]);
+  }, [initialTask, taskId, isOpen, reloadTaskDetails]);
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const resolvedId = taskId || task?.id;
+    if (!resolvedId) return;
+    const handleSync = () => reloadTaskDetails(resolvedId);
+    window.addEventListener('crm-daily-updates-updated', handleSync);
+    return () => window.removeEventListener('crm-daily-updates-updated', handleSync);
+  }, [isOpen, taskId, task?.id, reloadTaskDetails]);
 
   const handleStatusChange = async (newStatus: TaskStatus, notes?: string) => {
     if (!task) return;
@@ -141,11 +163,26 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
 
     try {
       setIsPostingComment(true);
-      const newComment = await addTaskComment(task.id, commentText.trim());
-      const updatedComments = [newComment, ...(task.comments || [])];
-      const updated = { ...task, comments: updatedComments };
-      setTask(updated);
-      onTaskUpdated?.(updated);
+      if (syncCommentAsDaily) {
+        const res = await submitDailyTaskUpdate({
+          taskId: task.id,
+          updateType: 'PROGRESS',
+          workSummary: commentText.trim(),
+          newStatus: task.status,
+          progressPercent: task.todayUpdate?.progressPercent ?? 50,
+          hoursSpent: task.todayUpdate?.hoursSpent ?? 0,
+          source: 'KANBAN_MODAL',
+        });
+        setTask(res.task);
+        onTaskUpdated?.(res.task);
+        setSyncCommentAsDaily(false);
+      } else {
+        const newComment = await addTaskComment(task.id, commentText.trim());
+        const updatedComments = [newComment, ...(task.comments || [])];
+        const updated = { ...task, comments: updatedComments };
+        setTask(updated);
+        onTaskUpdated?.(updated);
+      }
       setCommentText('');
     } catch (e: any) {
       alert(e?.message || 'Failed to post comment');
@@ -239,7 +276,15 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setIsDailyModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition-colors cursor-pointer"
+            >
+              <ClipboardCheck className="w-3.5 h-3.5" />
+              <span>{task.todayUpdate ? 'Edit Today’s Update' : 'Log Today’s Update'}</span>
+            </button>
             {getStatusBadge(task.status)}
             <button
               type="button"
@@ -413,13 +458,91 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
               </div>
             )}
 
-            {/* Tabs for Comments, History, Attachments */}
+            {/* Today's Daily Work Update Sync Card */}
+            <div className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-gradient-to-br from-slate-50 to-purple-50/30 dark:from-slate-900/70 dark:to-purple-950/20 p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <ClipboardCheck className="w-4 h-4 text-[#5B4DB7] dark:text-purple-300" />
+                  <span className="text-xs font-bold text-slate-900 dark:text-white">
+                    Today&apos;s Daily Work Update (Synced with My Work)
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsDailyModalOpen(true)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[#5B4DB7] dark:text-purple-300 hover:border-[#5B4DB7] transition-colors cursor-pointer"
+                >
+                  <Edit3 className="w-3 h-3" />
+                  <span>{task.todayUpdate ? 'Edit Today’s Log' : 'Add Today’s Update'}</span>
+                </button>
+              </div>
+              {task.todayUpdate ? (() => {
+                const u = task.todayUpdate;
+                const meta = getUpdateTypeMeta(u.updateType);
+                return (
+                  <div className="space-y-2 text-xs">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${meta.badgeClass}`}>
+                        {meta.label}
+                      </span>
+                      <span className="text-[11px] font-mono font-bold text-slate-600 dark:text-slate-300">
+                        Progress: {u.progressPercent ?? 0}%
+                      </span>
+                      {(u.hoursSpent ?? 0) > 0 && (
+                        <span className="text-[11px] font-mono font-semibold text-emerald-700 dark:text-emerald-300">
+                          • {u.hoursSpent}h today
+                        </span>
+                      )}
+                      {u.isHalfDay && (
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300">
+                          Half Day
+                        </span>
+                      )}
+                      {u.isOnLeave && (
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300">
+                          On Leave
+                        </span>
+                      )}
+                      <span className="text-[10px] text-slate-400 ml-auto">
+                        By {u.employeeName}
+                      </span>
+                    </div>
+                    {u.workSummary && (
+                      <p className="text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
+                        {u.workSummary}
+                      </p>
+                    )}
+                    {u.reason && u.reason !== u.workSummary && (
+                      <p className="text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/30 px-2.5 py-1.5 rounded-lg border border-amber-200/70 dark:border-amber-900/50">
+                        <strong>Reason:</strong> {u.reason}
+                      </p>
+                    )}
+                    {u.blockers && (
+                      <p className="text-[11px] text-rose-700 dark:text-rose-300">
+                        <strong>Blocker:</strong> {u.blockers}
+                      </p>
+                    )}
+                    {u.nextPlan && (
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                        <strong>Next Step:</strong> {u.nextPlan}
+                      </p>
+                    )}
+                  </div>
+                );
+              })() : (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 italic">
+                  No daily work update logged yet for today. Updates submitted from My Work, Pre-Logout Gate, or here appear automatically across Kanban and SuperAdmin reports.
+                </p>
+              )}
+            </div>
+
+            {/* Tabs for Comments, Daily Updates, History, Attachments */}
             <div className="border-t border-slate-200 dark:border-slate-800 pt-4 space-y-4">
-              <div className="flex items-center gap-4 border-b border-slate-200 dark:border-slate-800 pb-2">
+              <div className="flex items-center gap-4 border-b border-slate-200 dark:border-slate-800 pb-2 overflow-x-auto">
                 <button
                   type="button"
                   onClick={() => setActiveTab('comments')}
-                  className={`flex items-center gap-1.5 text-xs font-bold pb-1 cursor-pointer transition-colors ${
+                  className={`flex items-center gap-1.5 text-xs font-bold pb-1 cursor-pointer transition-colors shrink-0 ${
                     activeTab === 'comments'
                       ? 'text-[#5B4DB7] border-b-2 border-[#5B4DB7]'
                       : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
@@ -427,6 +550,19 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
                 >
                   <MessageSquare className="w-3.5 h-3.5" />
                   <span>Comments ({task.comments?.length || 0})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('dailyUpdates')}
+                  className={`flex items-center gap-1.5 text-xs font-bold pb-1 cursor-pointer transition-colors shrink-0 ${
+                    activeTab === 'dailyUpdates'
+                      ? 'text-[#5B4DB7] border-b-2 border-[#5B4DB7]'
+                      : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                  }`}
+                >
+                  <ClipboardCheck className="w-3.5 h-3.5" />
+                  <span>Daily Updates ({task.dailyUpdates?.length || 0})</span>
                 </button>
 
                 <button
@@ -459,22 +595,33 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
               {/* Comments Tab */}
               {activeTab === 'comments' && (
                 <div className="space-y-4">
-                  <form onSubmit={handlePostComment} className="flex gap-2">
-                    <input
-                      type="text"
-                      placeholder="Add an internal note or update for this task..."
-                      value={commentText}
-                      onChange={(e) => setCommentText(e.target.value)}
-                      className="flex-1 px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]"
-                    />
-                    <button
-                      type="submit"
-                      disabled={isPostingComment || !commentText.trim()}
-                      className="px-4 py-2 bg-[#5B4DB7] hover:bg-[#4E41A2] text-white rounded-xl text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer flex items-center gap-1"
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      <span>Post</span>
-                    </button>
+                  <form onSubmit={handlePostComment} className="space-y-2">
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        placeholder="Add an internal note or work update for this task..."
+                        value={commentText}
+                        onChange={(e) => setCommentText(e.target.value)}
+                        className="flex-1 px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={isPostingComment || !commentText.trim()}
+                        className="px-4 py-2 bg-[#5B4DB7] hover:bg-[#4E41A2] text-white rounded-xl text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer flex items-center gap-1"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        <span>Post</span>
+                      </button>
+                    </div>
+                    <label className="inline-flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-400 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={syncCommentAsDaily}
+                        onChange={(e) => setSyncCommentAsDaily(e.target.checked)}
+                        className="rounded border-slate-300 text-[#5B4DB7] focus:ring-[#5B4DB7]"
+                      />
+                      <span>Also record this note as Today&apos;s Daily Task Update (syncs with My Work &amp; Logout check)</span>
+                    </label>
                   </form>
 
                   <div className="space-y-3">
@@ -497,6 +644,67 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
                       <p className="text-xs text-slate-400 italic">No comments yet.</p>
                     )}
                   </div>
+                </div>
+              )}
+
+              {/* Daily Updates Tab */}
+              {activeTab === 'dailyUpdates' && (
+                <div className="space-y-3">
+                  {task.dailyUpdates && task.dailyUpdates.length > 0 ? (
+                    task.dailyUpdates.map((u) => {
+                      const meta = getUpdateTypeMeta(u.updateType);
+                      return (
+                        <div
+                          key={u.id}
+                          className="p-3.5 bg-slate-50/80 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-800 rounded-xl text-xs space-y-2"
+                        >
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-mono font-bold text-[#5B4DB7] dark:text-purple-300">
+                                {u.updateDate}
+                              </span>
+                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${meta.badgeClass}`}>
+                                {meta.shortLabel}
+                              </span>
+                              <span className="text-[11px] font-mono text-slate-600 dark:text-slate-300">
+                                {u.progressPercent ?? 0}% • {u.hoursSpent ?? 0}h
+                              </span>
+                              {u.attendanceStatus && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                                  Attendance: {u.attendanceStatus}
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-[11px] font-semibold text-slate-500">
+                              {u.employeeName} {u.source ? `• ${u.source.replace('_', ' ')}` : ''}
+                            </span>
+                          </div>
+                          {u.workSummary && (
+                            <p className="text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
+                              {u.workSummary}
+                            </p>
+                          )}
+                          {u.reason && u.reason !== u.workSummary && (
+                            <p className="text-amber-800 dark:text-amber-300 text-[11px]">
+                              <strong>Reason:</strong> {u.reason}
+                            </p>
+                          )}
+                          {u.blockers && (
+                            <p className="text-rose-700 dark:text-rose-300 text-[11px]">
+                              <strong>Blocker:</strong> {u.blockers}
+                            </p>
+                          )}
+                          {u.nextPlan && (
+                            <p className="text-slate-600 dark:text-slate-400 text-[11px]">
+                              <strong>Next Step:</strong> {u.nextPlan}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <p className="text-xs text-slate-400 italic">No daily task updates recorded for this task yet.</p>
+                  )}
                 </div>
               )}
 
@@ -694,8 +902,10 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
             {/* Hours & Due Date */}
             <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
               <div>
-                <span className="text-slate-500 text-[11px]">Estimate:</span>
-                <p className="font-bold text-slate-900 dark:text-white">{task.estimatedHours || 0} hrs</p>
+                <span className="text-slate-500 text-[11px]">Estimate / Logged:</span>
+                <p className="font-bold text-slate-900 dark:text-white">
+                  {task.estimatedHours || 0}h est • <span className="text-[#5B4DB7] dark:text-purple-300">{task.loggedHours || 0}h logged</span>
+                </p>
               </div>
               <div>
                 <span className="text-slate-500 text-[11px]">Due Date:</span>
@@ -724,6 +934,18 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Synced Daily Task Update Modal */}
+      <DailyTaskUpdateModal
+        isOpen={isDailyModalOpen}
+        onClose={() => setIsDailyModalOpen(false)}
+        task={task}
+        source="KANBAN_MODAL"
+        onSaved={(res) => {
+          setTask(res.task);
+          onTaskUpdated?.(res.task);
+        }}
+      />
     </div>
   );
 };

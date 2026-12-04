@@ -26,6 +26,7 @@ import {
   Trash2,
   AlertTriangle,
   IndianRupee,
+  ClipboardCheck,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { DeliveryProjectRecord, ProjectSummaryRecord } from '../../types/projects';
@@ -33,8 +34,12 @@ import { fetchProjectsPaginated, fetchProjectSummary, deleteProject } from '../.
 import { CreateProjectModal } from '../../components/projects/CreateProjectModal';
 import { EditProjectModal } from '../../components/projects/EditProjectModal';
 import { EmployeeAvatar } from '../../components/common/EmployeeAvatar';
+import { useAuth } from '../../context/AuthContext';
+import { isCurrentUserSuperAdmin } from '../../utils/securityUtils';
 
 export const ProjectsListPage: React.FC = () => {
+  const { user: authUser } = useAuth();
+  const isSuperAdmin = isCurrentUserSuperAdmin(authUser);
   const navigate = useNavigate();
   const [projects, setProjects] = useState<DeliveryProjectRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -290,6 +295,15 @@ export const ProjectsListPage: React.FC = () => {
               <Users className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>My Work</span>
             </Link>
+            {isSuperAdmin && (
+              <Link
+                to="/projects/daily-updates"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#5B4DB7] dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 rounded-xl hover:bg-purple-100 dark:hover:bg-purple-900/60 transition-colors shadow-2xs"
+              >
+                <ClipboardCheck className="w-3.5 h-3.5" />
+                <span>Daily Task Tracker</span>
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => setIsCreateModalOpen(true)}

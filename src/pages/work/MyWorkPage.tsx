@@ -20,12 +20,29 @@ import {
   Send,
   Check,
   Briefcase,
+  ClipboardCheck,
+  CalendarDays,
+  History,
+  Edit3,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { ProjectTaskRecord, MyWorkSummaryRecord, TaskStatus } from '../../types/projects';
+import {
+  ProjectTaskRecord,
+  MyWorkSummaryRecord,
+  TaskStatus,
+  DailyTaskUpdateRecord,
+  LogoutTaskCheckResponse,
+} from '../../types/projects';
 import { fetchMyWorkSummary, fetchMyTasks, updateTaskStatus } from '../../services/taskService';
+import {
+  checkLogoutTaskEligibility,
+  fetchMyDailyUpdates,
+  getUpdateTypeMeta,
+} from '../../services/dailyTaskUpdateService';
 import { TaskDetailsModal } from '../../components/projects/TaskDetailsModal';
+import { DailyTaskUpdateModal } from '../../components/projects/DailyTaskUpdateModal';
+import { PendingDailyUpdatesModal } from '../../components/projects/PendingDailyUpdatesModal';
 
 export const MyWorkPage: React.FC = () => {
   const { user } = useAuth();
@@ -35,23 +52,31 @@ export const MyWorkPage: React.FC = () => {
 
   const [summary, setSummary] = useState<MyWorkSummaryRecord | null>(null);
   const [tasks, setTasks] = useState<ProjectTaskRecord[]>([]);
+  const [dailyHistory, setDailyHistory] = useState<DailyTaskUpdateRecord[]>([]);
+  const [todayCheck, setTodayCheck] = useState<LogoutTaskCheckResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<'ALL' | 'IN_PROGRESS' | 'TODO' | 'REVIEW' | 'COMPLETED'>('ALL');
+  const [activeTab, setActiveTab] = useState<'ALL' | 'IN_PROGRESS' | 'TODO' | 'REVIEW' | 'COMPLETED' | 'DAILY_LOGS'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
+  const [dailyUpdateTask, setDailyUpdateTask] = useState<ProjectTaskRecord | null>(null);
+  const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
 
   const loadMyWork = async () => {
     try {
       setLoading(true);
       setError(null);
-      const [sumData, tasksData] = await Promise.all([
+      const [sumData, tasksData, logsData, checkData] = await Promise.all([
         fetchMyWorkSummary(employeeId).catch(() => null),
         fetchMyTasks(employeeId),
+        fetchMyDailyUpdates({ employeeId }).catch(() => []),
+        checkLogoutTaskEligibility().catch(() => null),
       ]);
       setSummary(sumData);
       setTasks(tasksData);
+      setDailyHistory(logsData);
+      setTodayCheck(checkData);
     } catch (err: any) {
       console.error('Failed to load my work:', err);
       setError(err.message || 'Failed to load assigned tasks');
@@ -62,6 +87,18 @@ export const MyWorkPage: React.FC = () => {
 
   useEffect(() => {
     loadMyWork();
+  }, [employeeId]);
+
+  useEffect(() => {
+    const handleSync = () => {
+      loadMyWork();
+    };
+    window.addEventListener('crm-tasks-updated', handleSync);
+    window.addEventListener('crm-daily-updates-updated', handleSync);
+    return () => {
+      window.removeEventListener('crm-tasks-updated', handleSync);
+      window.removeEventListener('crm-daily-updates-updated', handleSync);
+    };
   }, [employeeId]);
 
   // Handle 1-click status transitions
@@ -106,11 +143,25 @@ export const MyWorkPage: React.FC = () => {
         const matchKey = t.taskKey?.toLowerCase().includes(q);
         const matchTitle = t.title?.toLowerCase().includes(q);
         const matchProject = t.projectName?.toLowerCase().includes(q);
-        if (!matchKey && !matchTitle && !matchProject) return false;
+        const matchToday = t.todayUpdate?.workSummary?.toLowerCase().includes(q) || t.todayUpdate?.reason?.toLowerCase().includes(q);
+        if (!matchKey && !matchTitle && !matchProject && !matchToday) return false;
       }
       return true;
     });
   }, [tasks, activeTab, searchQuery]);
+
+  const filteredDailyHistory = useMemo(() => {
+    if (!searchQuery.trim()) return dailyHistory;
+    const q = searchQuery.toLowerCase();
+    return dailyHistory.filter(
+      (d) =>
+        d.taskKey?.toLowerCase().includes(q) ||
+        d.taskTitle?.toLowerCase().includes(q) ||
+        d.projectName?.toLowerCase().includes(q) ||
+        d.workSummary?.toLowerCase().includes(q) ||
+        d.reason?.toLowerCase().includes(q)
+    );
+  }, [dailyHistory, searchQuery]);
 
   // Counts for tabs
   const counts = useMemo(() => {
@@ -166,9 +217,90 @@ export const MyWorkPage: React.FC = () => {
               <Kanban className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
               <span>Kanban Board</span>
             </Link>
+            <button
+              type="button"
+              onClick={() => {
+                if (todayCheck) {
+                  setIsBatchModalOpen(true);
+                } else {
+                  checkLogoutTaskEligibility()
+                    .then((res) => {
+                      setTodayCheck(res);
+                      setIsBatchModalOpen(true);
+                    })
+                    .catch(() => {});
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-[#5B4DB7] hover:bg-[#4E41A2] rounded-xl transition-all shadow-xs cursor-pointer"
+            >
+              <ClipboardCheck className="w-3.5 h-3.5" />
+              <span>Update Today&apos;s Tasks</span>
+            </button>
           </div>
         }
       />
+
+      {/* Today's Daily Task Compliance Banner */}
+      {(() => {
+        const activeList = tasks.filter((t) => t.status !== 'COMPLETED');
+        const updatedActiveCount = activeList.filter((t) => Boolean(t.todayUpdate)).length;
+        const pendingCount = activeList.length - updatedActiveCount;
+        const allCleared = activeList.length === 0 || pendingCount === 0;
+        return (
+          <div
+            className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
+              allCleared
+                ? 'bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-200 dark:border-emerald-900/60'
+                : 'bg-amber-50/80 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/60'
+            }`}
+          >
+            <div className="flex items-start sm:items-center gap-3">
+              <div
+                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
+                  allCleared
+                    ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                    : 'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+                }`}
+              >
+                {allCleared ? <CheckCircle2 className="w-5 h-5" /> : <AlertTriangle className="w-5 h-5" />}
+              </div>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                    {activeList.length === 0
+                      ? 'No pending assigned tasks today'
+                      : allCleared
+                      ? `All ${activeList.length} assigned task(s) updated today!`
+                      : `${pendingCount} of ${activeList.length} assigned task(s) need today's update before logout`}
+                  </h3>
+                  {todayCheck?.attendanceStatus && (
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/80 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200">
+                      Attendance: {todayCheck.attendanceStatus}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+                  Daily updates auto-sync with Kanban Board cards, task comments, and SuperAdmin tracking reports. You can also mention No Work Today, Half Day, or Leave reasons.
+                </p>
+              </div>
+            </div>
+            {(activeList.length > 0 || dailyHistory.length > 0) && (
+              <button
+                type="button"
+                onClick={() => setIsBatchModalOpen(true)}
+                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold shrink-0 cursor-pointer transition-colors shadow-2xs ${
+                  allCleared
+                    ? 'bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 hover:bg-emerald-50'
+                    : 'bg-amber-600 hover:bg-amber-700 text-white'
+                }`}
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>{allCleared ? 'Review / Edit Today’s Updates' : `Update Pending Tasks (${pendingCount})`}</span>
+              </button>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Focus Status Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -304,13 +436,25 @@ export const MyWorkPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveTab('COMPLETED')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0 ${
               activeTab === 'COMPLETED'
                 ? 'bg-emerald-600 text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
             Completed ({counts.completed})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('DAILY_LOGS')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0 ${
+              activeTab === 'DAILY_LOGS'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            <History className="w-3.5 h-3.5" />
+            <span>Daily Logs ({dailyHistory.length})</span>
           </button>
         </div>
 
@@ -334,6 +478,58 @@ export const MyWorkPage: React.FC = () => {
             Loading assigned sprint tasks...
           </p>
         </div>
+      ) : activeTab === 'DAILY_LOGS' ? (
+        filteredDailyHistory.length === 0 ? (
+          <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-12 text-center shadow-2xs space-y-2">
+            <CalendarDays className="w-8 h-8 text-slate-400 mx-auto" />
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">No daily task logs recorded yet</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Submit today&apos;s update on any assigned task to see your full work history here and on Kanban.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {filteredDailyHistory.map((logItem) => {
+              const meta = getUpdateTypeMeta(logItem.updateType);
+              return (
+                <div
+                  key={logItem.id}
+                  onClick={() => setSelectedTaskId(logItem.taskId)}
+                  className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-2xs hover:shadow-md hover:border-[#5B4DB7]/40 transition-all cursor-pointer space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-mono text-[11px] font-bold text-[#5B4DB7] dark:text-purple-300 bg-purple-50 dark:bg-purple-950/60 px-2 py-0.5 rounded border border-purple-200 dark:border-purple-900">
+                        {logItem.updateDate}
+                      </span>
+                      <span className="font-mono text-[11px] font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
+                        {logItem.taskKey}
+                      </span>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${meta.badgeClass}`}>
+                        {meta.label}
+                      </span>
+                      <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                        {logItem.progressPercent ?? 0}% • {logItem.hoursSpent ?? 0}h
+                      </span>
+                    </div>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {logItem.projectName || 'General / Intern Task'}
+                    </span>
+                  </div>
+                  <h4 className="text-xs font-bold text-slate-900 dark:text-white">{logItem.taskTitle}</h4>
+                  {logItem.workSummary && (
+                    <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap">{logItem.workSummary}</p>
+                  )}
+                  {logItem.reason && logItem.reason !== logItem.workSummary && (
+                    <p className="text-[11px] text-amber-700 dark:text-amber-300">
+                      <strong>Reason:</strong> {logItem.reason}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )
       ) : filteredTasks.length === 0 ? (
         <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-12 text-center shadow-2xs">
           <div className="max-w-md mx-auto space-y-3">
@@ -420,10 +616,46 @@ export const MyWorkPage: React.FC = () => {
                     {task.description}
                   </p>
                 )}
+
+                {/* Today's Synced Update Strip */}
+                {task.todayUpdate ? (() => {
+                  const meta = getUpdateTypeMeta(task.todayUpdate.updateType);
+                  return (
+                    <div className="mt-1.5 flex items-center gap-2 flex-wrap bg-slate-50 dark:bg-slate-800/70 px-2.5 py-1.5 rounded-xl border border-slate-200/80 dark:border-slate-700">
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded border shrink-0 ${meta.badgeClass}`}>
+                        ✓ Today: {meta.shortLabel} ({task.todayUpdate.progressPercent ?? 0}%{(task.todayUpdate.hoursSpent ?? 0) > 0 ? ` • ${task.todayUpdate.hoursSpent}h` : ''})
+                      </span>
+                      <span className="text-[11px] text-slate-700 dark:text-slate-300 line-clamp-1">
+                        {task.todayUpdate.workSummary || task.todayUpdate.reason}
+                      </span>
+                    </div>
+                  );
+                })() : task.status !== 'COMPLETED' ? (
+                  <div className="mt-1 flex items-center gap-1.5">
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                      Pending Today&apos;s Update (Required before logout)
+                    </span>
+                  </div>
+                ) : null}
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center gap-2 sm:self-center">
+              <div className="flex items-center gap-2 flex-wrap sm:self-center">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setDailyUpdateTask(task);
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl transition-colors cursor-pointer border ${
+                    task.todayUpdate
+                      ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100'
+                      : 'bg-purple-50 dark:bg-purple-950/50 text-[#5B4DB7] dark:text-purple-300 border-purple-200 dark:border-purple-800 hover:bg-purple-100'
+                  }`}
+                >
+                  <ClipboardCheck className="w-3.5 h-3.5" />
+                  <span>{task.todayUpdate ? 'Edit Today’s Log' : 'Update Today'}</span>
+                </button>
                 {/* 1-Click Action Button depending on current status */}
                 {(task.status === 'TODO' || task.status === 'BACKLOG') && (
                   <button
@@ -500,6 +732,32 @@ export const MyWorkPage: React.FC = () => {
           taskId={selectedTaskId}
           onClose={() => setSelectedTaskId(null)}
           onTaskUpdated={() => {
+            loadMyWork();
+          }}
+        />
+      )}
+
+      {/* SINGLE TASK DAILY UPDATE MODAL */}
+      <DailyTaskUpdateModal
+        isOpen={!!dailyUpdateTask}
+        onClose={() => setDailyUpdateTask(null)}
+        task={dailyUpdateTask}
+        source="MY_WORK"
+        attendanceStatus={todayCheck?.attendanceStatus}
+        onSaved={() => {
+          loadMyWork();
+        }}
+      />
+
+      {/* BATCH UPDATE TODAY'S TASKS MODAL */}
+      {todayCheck && (
+        <PendingDailyUpdatesModal
+          isOpen={isBatchModalOpen}
+          onClose={() => setIsBatchModalOpen(false)}
+          checkData={todayCheck}
+          mode="daily"
+          onCompleted={() => {
+            setIsBatchModalOpen(false);
             loadMyWork();
           }}
         />

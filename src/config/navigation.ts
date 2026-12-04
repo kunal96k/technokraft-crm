@@ -150,6 +150,12 @@ export const NAVIGATION_CONFIG: NavigationSection[] = [
             title: 'Kanban Board',
             path: '/projects/board',
           },
+          {
+            id: 'daily-task-updates',
+            title: 'Daily Task Updates',
+            path: '/projects/daily-updates',
+            roles: ['Super Admin'],
+          },
         ],
       },
       {
@@ -271,6 +277,34 @@ export function canViewModule(
     if (normRole === 'admin' && nr === 'admin') return true;
     return false;
   });
+}
+
+export function filterVisibleNavigationItem(
+  item: NavigationItem,
+  currentRole: UserRole | string,
+  allowedModules?: string[]
+): NavigationItem | null {
+  if (!canViewModule(item, currentRole, allowedModules)) {
+    return null;
+  }
+  if (!item.children || item.children.length === 0) {
+    return item;
+  }
+  const normRole = (currentRole || '').trim().toLowerCase();
+  const isSuperOrSystemAdmin =
+    normRole === 'super admin' ||
+    normRole === 'superadmin' ||
+    normRole === 'system administrator' ||
+    normRole === 'system admin';
+
+  const visibleChildren = item.children.filter((child) => {
+    if (!child.roles || child.roles.length === 0) return true;
+    if (isSuperOrSystemAdmin) return true;
+    return child.roles.some((r) => r.toLowerCase() === normRole);
+  });
+
+  if (visibleChildren.length === 0) return null;
+  return { ...item, children: visibleChildren };
 }
 
 /**

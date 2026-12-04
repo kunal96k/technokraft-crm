@@ -83,6 +83,149 @@ export interface TaskActivityRecord {
   createdAt: string;
 }
 
+export type DailyUpdateType =
+  | 'PROGRESS'
+  | 'COMPLETED'
+  | 'BLOCKED'
+  | 'NO_WORK_TODAY'
+  | 'HALF_DAY'
+  | 'ON_LEAVE';
+
+export interface DailyTaskUpdateRecord {
+  id: number;
+  taskId: number;
+  taskKey: string;
+  taskTitle: string;
+  taskStatus: TaskStatus | string;
+  taskPriority?: TaskPriority | string;
+  taskType?: TaskType | string;
+  taskDueDate?: string;
+
+  projectId?: number;
+  projectName?: string;
+  projectCode?: string;
+  projectStatus?: ProjectStatus | string;
+
+  employeeId: number;
+  employeeName: string;
+  employeeCode?: string;
+  employeeRole?: string;
+  department?: string;
+  employeeAvatar?: string;
+
+  updateDate: string;
+  updateType: DailyUpdateType | string;
+  workSummary?: string;
+  reason?: string;
+  blockers?: string;
+  nextPlan?: string;
+
+  previousStatus?: string;
+  newStatus?: string;
+  progressPercent?: number;
+  hoursSpent?: number;
+
+  attendanceStatus?: string;
+  isHalfDay?: boolean;
+  isOnLeave?: boolean;
+
+  source?: string;
+  linkedCommentId?: number;
+
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface DailyTaskUpdatePayload {
+  taskId: number;
+  employeeId?: number;
+  updateDate?: string;
+  updateType: DailyUpdateType;
+  workSummary?: string;
+  reason?: string;
+  blockers?: string;
+  nextPlan?: string;
+  newStatus?: TaskStatus;
+  progressPercent?: number;
+  hoursSpent?: number;
+  isHalfDay?: boolean;
+  isOnLeave?: boolean;
+  source?: 'MY_WORK' | 'KANBAN_MODAL' | 'LOGOUT_GATE';
+}
+
+export interface BatchDailyTaskUpdatePayload {
+  employeeId?: number;
+  updateDate?: string;
+  source?: 'MY_WORK' | 'KANBAN_MODAL' | 'LOGOUT_GATE';
+  applyDayMode?: 'NONE' | 'HALF_DAY' | 'ON_LEAVE';
+  dayReason?: string;
+  dayHoursSpent?: number;
+  updates: DailyTaskUpdatePayload[];
+}
+
+export interface LogoutTaskCheckResponse {
+  canLogoutImmediately: boolean;
+  todayDate: string;
+  totalActiveTasks: number;
+  updatedTodayCount: number;
+  pendingCount: number;
+  completedTodayCount: number;
+  attendanceStatus: string;
+  workStatus: string;
+  isHalfDayAttendance: boolean;
+  isOnLeaveAttendance: boolean;
+  reasonMessage: string;
+  pendingTasks: ProjectTaskRecord[];
+  updatedTodayTasks: ProjectTaskRecord[];
+}
+
+export interface EmployeeDailyComplianceRecord {
+  employeeId: number;
+  employeeName: string;
+  employeeCode?: string;
+  employeeRole?: string;
+  accessRole?: string;
+  department?: string;
+  employeeAvatar?: string;
+  attendanceStatus?: string;
+  workStatus?: string;
+  activeAssignedCount: number;
+  updatedCount: number;
+  missingUpdateCount: number;
+  completedTodayCount: number;
+  blockedOrNoWorkCount: number;
+  hoursLogged: number;
+  hasUpdatedToday: boolean;
+  complianceStatus: 'COMPLETE' | 'PARTIAL' | 'MISSING' | 'HALF_DAY' | 'ON_LEAVE' | 'NO_TASKS' | string;
+  latestUpdateSummary?: string;
+  latestUpdateType?: string;
+  latestUpdateAt?: string;
+  missingTasks: ProjectTaskRecord[];
+}
+
+export interface SuperAdminDailyTrackerResponse {
+  dateFrom: string;
+  dateTo: string;
+  todayDate: string;
+  summary: {
+    totalUpdates: number;
+    progressCount: number;
+    completedCount: number;
+    blockedCount: number;
+    noWorkCount: number;
+    halfDayCount: number;
+    leaveCount: number;
+    totalHoursLogged: number;
+    employeesWithTasksCount: number;
+    employeesUpdatedCount: number;
+    employeesMissingUpdateCount: number;
+    pendingTasksWithoutUpdateToday: number;
+  };
+  updates: DailyTaskUpdateRecord[];
+  employeeCompliance: EmployeeDailyComplianceRecord[];
+  availableDepartments: string[];
+}
+
 export interface ProjectTaskRecord {
   id: number;
   taskKey: string;
@@ -121,6 +264,10 @@ export interface ProjectTaskRecord {
   comments?: TaskCommentRecord[];
   attachments?: TaskAttachmentRecord[];
   activityHistory?: TaskActivityRecord[];
+  todayUpdate?: DailyTaskUpdateRecord | null;
+  latestDailyUpdate?: DailyTaskUpdateRecord | null;
+  todayUpdated?: boolean;
+  dailyUpdates?: DailyTaskUpdateRecord[];
 }
 
 export interface DeliveryProjectRecord {

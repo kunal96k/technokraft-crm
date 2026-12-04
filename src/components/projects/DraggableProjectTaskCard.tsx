@@ -8,6 +8,7 @@ interface DraggableProjectTaskCardProps {
   onSelectTask?: (task: ProjectTaskRecord) => void;
   onMoveStage?: (id: number, newStage: TaskStatus, defectNotes?: string) => void;
   onDelete?: (task: ProjectTaskRecord) => void;
+  onOpenDailyUpdate?: (task: ProjectTaskRecord) => void;
 }
 
 export const DraggableProjectTaskCard: React.FC<DraggableProjectTaskCardProps> = ({
@@ -15,6 +16,7 @@ export const DraggableProjectTaskCard: React.FC<DraggableProjectTaskCardProps> =
   onSelectTask,
   onMoveStage,
   onDelete,
+  onOpenDailyUpdate,
 }) => {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: String(task.id),
@@ -43,6 +45,7 @@ export const DraggableProjectTaskCard: React.FC<DraggableProjectTaskCardProps> =
         onSelectTask={onSelectTask}
         onMoveStage={onMoveStage}
         onDelete={onDelete}
+        onOpenDailyUpdate={onOpenDailyUpdate}
         isDragging={isDragging}
         dragHandleProps={{ ...attributes, ...listeners }}
       />
