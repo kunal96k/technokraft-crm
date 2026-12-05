@@ -2,11 +2,17 @@ import { LucideIcon } from 'lucide-react';
 
 export type UserRole =
   | 'Super Admin'
+  | 'System Administrator'
+  | 'System Admin'
   | 'Admin'
   | 'Sales Manager'
   | 'Manager'
   | 'Project Manager'
+  | 'Tech Lead'
   | 'Tech Lead / Solutions Architect'
+  | 'Lead Software Engineer'
+  | 'Team Lead'
+  | 'Project Lead'
   | 'Software Developer'
   | 'DevOps / AWS Cloud Engineer'
   | 'QA / Test Automation Engineer'

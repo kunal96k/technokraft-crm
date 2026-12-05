@@ -50,113 +50,113 @@ export const AppRoutes: React.FC = () => {
           <Route index element={<Navigate to="/work/my-tasks" replace />} />
           <Route path="/dashboard" element={<DashboardPage />} />
 
-        {/* 2. Leads Module — all authenticated users */}
-        <Route path="/leads" element={<LeadsListPage />} />
-        <Route path="/leads/add" element={<AddLeadPage />} />
-        <Route path="/leads/import" element={<BulkImportPage />} />
-        <Route path="/leads/:leadId" element={<LeadDetailsPage />} />
+          {/* 2. Leads Module — all authenticated users */}
+          <Route path="/leads" element={<LeadsListPage />} />
+          <Route path="/leads/add" element={<AddLeadPage />} />
+          <Route path="/leads/import" element={<BulkImportPage />} />
+          <Route path="/leads/:leadId" element={<LeadDetailsPage />} />
 
-        {/* 3. Communication Module — all authenticated users */}
-        <Route path="/communication/emails" element={<EmailsPage />} />
-        <Route path="/communication/emails/compose" element={<EmailComposePage />} />
-        <Route path="/communication/whatsapp" element={<WhatsAppPage />} />
-        <Route path="/communication/calls" element={<CallsPage />} />
-        <Route path="/communication/calls/:id" element={<CallDetailsPage />} />
+          {/* 3. Communication Module — all authenticated users */}
+          <Route path="/communication/emails" element={<EmailsPage />} />
+          <Route path="/communication/emails/compose" element={<EmailComposePage />} />
+          <Route path="/communication/whatsapp" element={<WhatsAppPage />} />
+          <Route path="/communication/calls" element={<CallsPage />} />
+          <Route path="/communication/calls/:id" element={<CallDetailsPage />} />
 
-        {/* 4. Follow-ups Module — all authenticated users */}
-        <Route path="/follow-ups" element={<FollowUpsPage />} />
-        <Route path="/follow-ups/tasks" element={<TasksPage />} />
-        <Route path="/follow-ups/meetings" element={<MeetingsPage />} />
+          {/* 4. Follow-ups Module — all authenticated users */}
+          <Route path="/follow-ups" element={<FollowUpsPage />} />
+          <Route path="/follow-ups/tasks" element={<TasksPage />} />
+          <Route path="/follow-ups/meetings" element={<MeetingsPage />} />
 
-        {/* 5. Opportunities Module — all authenticated users */}
-        <Route path="/opportunities" element={<Navigate to="/opportunities/pipeline" replace />} />
-        <Route path="/opportunities/pipeline" element={<PipelinePage />} />
-        <Route path="/opportunities/proposals" element={<ProposalsPage />} />
-        <Route path="/opportunities/:id" element={<OpportunityDetailsPage />} />
+          {/* 5. Opportunities Module — all authenticated users */}
+          <Route path="/opportunities" element={<Navigate to="/opportunities/pipeline" replace />} />
+          <Route path="/opportunities/pipeline" element={<PipelinePage />} />
+          <Route path="/opportunities/proposals" element={<ProposalsPage />} />
+          <Route path="/opportunities/:id" element={<OpportunityDetailsPage />} />
 
-        {/* 6. Delivery & Projects Module */}
-        <Route path="/projects" element={<ProjectsListPage />} />
-        <Route path="/projects/:id" element={<ProjectDetailsPage />} />
-        <Route path="/projects/board" element={<ProjectKanbanPage />} />
-        <Route path="/projects/:id/board" element={<ProjectKanbanPage />} />
-        <Route
-          path="/projects/daily-updates"
-          element={
-            <ProtectedRoute requireSuperAdmin>
-              <SuperAdminDailyTasksPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="/work" element={<Navigate to="/work/my-tasks" replace />} />
-        <Route path="/work/my-tasks" element={<MyWorkPage />} />
+          {/* 6. Delivery & Projects Module */}
+          <Route path="/projects" element={<ProjectsListPage />} />
+          <Route path="/projects/:id" element={<ProjectDetailsPage />} />
+          <Route path="/projects/board" element={<ProjectKanbanPage />} />
+          <Route path="/projects/:id/board" element={<ProjectKanbanPage />} />
+          <Route
+            path="/projects/daily-updates"
+            element={
+              <ProtectedRoute requireDailyReportsAccess>
+                <SuperAdminDailyTasksPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/work" element={<Navigate to="/work/my-tasks" replace />} />
+          <Route path="/work/my-tasks" element={<MyWorkPage />} />
 
-        {/* 7. Reports Module */}
-        <Route
-          path="/reports"
-          element={
-            <ProtectedRoute allowedRoles={['Super Admin', 'Admin', 'Sales Manager', 'Manager']} moduleKey="reports">
-              <Navigate to="/reports/performance" replace />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/reports/performance"
-          element={<ProtectedRoute allowedRoles={['Super Admin', 'Admin', 'Sales Manager', 'Manager']} moduleKey="reports"><PerformanceReportPage /></ProtectedRoute>}
-        />
-        <Route
-          path="/reports/performance/:employeeId"
-          element={<ProtectedRoute allowedRoles={['Super Admin', 'Admin', 'Sales Manager', 'Manager']} moduleKey="reports"><EmployeePerformanceDetailPage /></ProtectedRoute>}
-        />
-        <Route
-          path="/reports/analytics"
-          element={<ProtectedRoute allowedRoles={['Super Admin', 'Admin', 'Sales Manager', 'Manager']} moduleKey="reports"><AnalyticsPage /></ProtectedRoute>}
-        />
+          {/* 7. Reports Module */}
+          <Route
+            path="/reports"
+            element={
+              <ProtectedRoute allowedRoles={['Super Admin', 'Admin', 'Sales Manager', 'Manager']} moduleKey="reports">
+                <Navigate to="/reports/performance" replace />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/reports/performance"
+            element={<ProtectedRoute allowedRoles={['Super Admin', 'Admin', 'Sales Manager', 'Manager']} moduleKey="reports"><PerformanceReportPage /></ProtectedRoute>}
+          />
+          <Route
+            path="/reports/performance/:employeeId"
+            element={<ProtectedRoute allowedRoles={['Super Admin', 'Admin', 'Sales Manager', 'Manager']} moduleKey="reports"><EmployeePerformanceDetailPage /></ProtectedRoute>}
+          />
+          <Route
+            path="/reports/analytics"
+            element={<ProtectedRoute allowedRoles={['Super Admin', 'Admin', 'Sales Manager', 'Manager']} moduleKey="reports"><AnalyticsPage /></ProtectedRoute>}
+          />
 
-        {/* 7. Employees Module */}
-        <Route
-          path="/employees"
-          element={<ProtectedRoute allowedRoles={['Super Admin', 'Admin', 'Sales Manager', 'Manager']} moduleKey="employees"><EmployeeListPage /></ProtectedRoute>}
-        />
-        <Route
-          path="/employees/attendance"
-          element={<ProtectedRoute allowedRoles={['Super Admin', 'Admin', 'Sales Manager', 'Manager']} moduleKey="employees"><AttendancePage /></ProtectedRoute>}
-        />
-        <Route
-          path="/attendance"
-          element={<ProtectedRoute allowedRoles={['Super Admin', 'Admin', 'Sales Manager', 'Manager']} moduleKey="employees"><AttendancePage /></ProtectedRoute>}
-        />
+          {/* 7. Employees Module */}
+          <Route
+            path="/employees"
+            element={<ProtectedRoute allowedRoles={['Super Admin', 'Admin', 'Sales Manager', 'Manager']} moduleKey="employees"><EmployeeListPage /></ProtectedRoute>}
+          />
+          <Route
+            path="/employees/attendance"
+            element={<ProtectedRoute allowedRoles={['Super Admin', 'Admin', 'Sales Manager', 'Manager']} moduleKey="employees"><AttendancePage /></ProtectedRoute>}
+          />
+          <Route
+            path="/attendance"
+            element={<ProtectedRoute allowedRoles={['Super Admin', 'Admin', 'Sales Manager', 'Manager']} moduleKey="employees"><AttendancePage /></ProtectedRoute>}
+          />
 
-        {/* 8. Settings Module */}
-        <Route
-          path="/settings"
-          element={
-            <ProtectedRoute allowedRoles={['Super Admin', 'Admin']} moduleKey="settings">
-              <Navigate to="/settings/general" replace />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/settings/general"
-          element={<ProtectedRoute allowedRoles={['Super Admin', 'Admin']} moduleKey="settings"><GeneralSettingsPage /></ProtectedRoute>}
-        />
+          {/* 8. Settings Module */}
+          <Route
+            path="/settings"
+            element={
+              <ProtectedRoute allowedRoles={['Super Admin', 'Admin']} moduleKey="settings">
+                <Navigate to="/settings/general" replace />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/settings/general"
+            element={<ProtectedRoute allowedRoles={['Super Admin', 'Admin']} moduleKey="settings"><GeneralSettingsPage /></ProtectedRoute>}
+          />
 
-        {/* 9. Audit Logs Module — Strictly restricted to Super Admin / System Administrator */}
-        <Route
-          path="/audit-logs"
-          element={
-            <ProtectedRoute requireSuperAdmin>
-              <AuditLogsPage />
-            </ProtectedRoute>
-          }
-        />
+          {/* 9. Audit Logs Module — Strictly restricted to Super Admin / System Administrator */}
+          <Route
+            path="/audit-logs"
+            element={
+              <ProtectedRoute requireSuperAdmin>
+                <AuditLogsPage />
+              </ProtectedRoute>
+            }
+          />
 
-        {/* 10. Notification Center — all authenticated users */}
-        <Route path="/notifications" element={<NotificationsPage />} />
+          {/* 10. Notification Center — all authenticated users */}
+          <Route path="/notifications" element={<NotificationsPage />} />
 
-        {/* Fallback Catch-all */}
-        <Route path="*" element={<Navigate to="/work/my-tasks" replace />} />
+          {/* Fallback Catch-all */}
+          <Route path="*" element={<Navigate to="/work/my-tasks" replace />} />
+        </Route>
       </Route>
-    </Route>
-  </Routes>
-);
+    </Routes>
+  );
 };

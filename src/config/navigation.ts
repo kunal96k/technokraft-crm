@@ -12,6 +12,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { NavigationSection, NavigationItem, UserRole } from '../types/navigation';
+import { canAccessDailyTaskReports, SecurityUserLike } from '../utils/securityUtils';
 
 export const NAVIGATION_CONFIG: NavigationSection[] = [
   {
@@ -154,7 +155,18 @@ export const NAVIGATION_CONFIG: NavigationSection[] = [
             id: 'daily-task-updates',
             title: 'Daily Task Updates',
             path: '/projects/daily-updates',
-            roles: ['Super Admin'],
+            roles: [
+              'Super Admin',
+              'System Administrator',
+              'Manager',
+              'Sales Manager',
+              'Project Manager',
+              'Tech Lead',
+              'Tech Lead / Solutions Architect',
+              'Lead Software Engineer',
+              'Team Lead',
+              'Project Lead',
+            ],
           },
         ],
       },
@@ -282,7 +294,8 @@ export function canViewModule(
 export function filterVisibleNavigationItem(
   item: NavigationItem,
   currentRole: UserRole | string,
-  allowedModules?: string[]
+  allowedModules?: string[],
+  userEntity?: SecurityUserLike | null
 ): NavigationItem | null {
   if (!canViewModule(item, currentRole, allowedModules)) {
     return null;
@@ -290,17 +303,28 @@ export function filterVisibleNavigationItem(
   if (!item.children || item.children.length === 0) {
     return item;
   }
-  const normRole = (currentRole || '').trim().toLowerCase();
+  const effectiveUser: SecurityUserLike = userEntity ?? { accessRole: String(currentRole || '') };
+  const normRole = (effectiveUser.accessRole || String(currentRole || '')).trim().toLowerCase();
+  const normDesignation = (effectiveUser.role || '').trim().toLowerCase();
   const isSuperOrSystemAdmin =
     normRole === 'super admin' ||
     normRole === 'superadmin' ||
     normRole === 'system administrator' ||
-    normRole === 'system admin';
+    normRole === 'system admin' ||
+    normDesignation === 'system administrator' ||
+    normDesignation === 'system admin' ||
+    Boolean(effectiveUser.isSuperAdmin);
 
   const visibleChildren = item.children.filter((child) => {
+    if (child.id === 'daily-task-updates') {
+      return canAccessDailyTaskReports(effectiveUser);
+    }
     if (!child.roles || child.roles.length === 0) return true;
     if (isSuperOrSystemAdmin) return true;
-    return child.roles.some((r) => r.toLowerCase() === normRole);
+    return child.roles.some((r) => {
+      const nr = r.toLowerCase();
+      return nr === normRole || (normDesignation !== '' && nr === normDesignation);
+    });
   });
 
   if (visibleChildren.length === 0) return null;
@@ -313,8 +337,10 @@ export function filterVisibleNavigationItem(
 export function canAccessRoute(
   path: string,
   currentRole: UserRole | string,
-  allowedModules?: string[]
+  allowedModules?: string[],
+  userEntity?: SecurityUserLike | null
 ): boolean {
+  const effectiveUser: SecurityUserLike = userEntity ?? { accessRole: String(currentRole || '') };
   for (const section of NAVIGATION_CONFIG) {
     for (const item of section.items) {
       if (item.path === path) {
@@ -323,7 +349,11 @@ export function canAccessRoute(
       if (item.children) {
         for (const child of item.children) {
           if (child.path === path) {
-            return canViewModule(item, currentRole, allowedModules);
+            if (!canViewModule(item, currentRole, allowedModules)) return false;
+            if (child.id === 'daily-task-updates') {
+              return canAccessDailyTaskReports(effectiveUser);
+            }
+            return true;
           }
         }
       }

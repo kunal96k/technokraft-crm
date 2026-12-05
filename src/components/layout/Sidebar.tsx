@@ -52,7 +52,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             setTotalLeadsCount(res.summary.totalLeads);
           }
         })
-        .catch(() => {});
+        .catch(() => { });
     };
 
     loadCount();
@@ -64,20 +64,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <aside
       id="crm-desktop-sidebar"
       aria-label="Sidebar Navigation"
-      className={`hidden lg:flex flex-col flex-shrink-0 select-none z-30 transition-all duration-200 ease-in-out ${
-        collapsed ? 'w-[72px]' : 'w-[252px]'
-      } ${
-        isDark
+      className={`hidden lg:flex flex-col flex-shrink-0 select-none z-30 transition-all duration-200 ease-in-out ${collapsed ? 'w-[72px]' : 'w-[252px]'
+        } ${isDark
           ? 'bg-[#0B1120] text-slate-200 border-r border-slate-800/80'
           : 'bg-white text-slate-800 border-r border-slate-200/80'
-      } ${className}`}
+        } ${className}`}
       style={{ height: '100vh', position: 'sticky', top: 0 }}
     >
       {/* Top Header inside Sidebar: Logo & Collapse Trigger */}
       <div
-        className={`flex items-center h-16 px-3.5 border-b transition-colors ${
-          isDark ? 'border-slate-800/60' : 'border-slate-100'
-        } ${collapsed ? 'justify-center' : 'justify-between'}`}
+        className={`flex items-center h-16 px-3.5 border-b transition-colors ${isDark ? 'border-slate-800/60' : 'border-slate-100'
+          } ${collapsed ? 'justify-center' : 'justify-between'}`}
       >
         <BrandLogo collapsed={collapsed} theme={activeTheme} />
         {!collapsed && (
@@ -86,11 +83,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onClick={onToggleCollapse}
             aria-label="Collapse sidebar"
             title="Collapse sidebar"
-            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-              isDark
-                ? 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/70'
-                : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
-            }`}
+            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${isDark
+              ? 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/70'
+              : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
+              }`}
           >
             <PanelLeftClose className="w-4 h-4" />
           </button>
@@ -100,20 +96,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* When collapsed: a sleek expand trigger below header */}
       {collapsed && (
         <div
-          className={`py-2 px-2 flex justify-center border-b ${
-            isDark ? 'border-slate-800/40' : 'border-slate-100'
-          }`}
+          className={`py-2 px-2 flex justify-center border-b ${isDark ? 'border-slate-800/40' : 'border-slate-100'
+            }`}
         >
           <button
             type="button"
             onClick={onToggleCollapse}
             aria-label="Expand sidebar"
             title="Expand sidebar"
-            className={`p-2 rounded-lg transition-colors cursor-pointer ${
-              isDark
-                ? 'text-slate-400 hover:text-slate-100 hover:bg-slate-800'
-                : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
-            }`}
+            className={`p-2 rounded-lg transition-colors cursor-pointer ${isDark
+              ? 'text-slate-400 hover:text-slate-100 hover:bg-slate-800'
+              : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
+              }`}
           >
             <PanelLeftOpen className="w-4 h-4" />
           </button>
@@ -126,7 +120,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           // Filter items based on current role permissions
           const visibleItems = section.items
             .map((item) =>
-              filterVisibleNavigationItem(item, currentRole, (authUser as any)?.allowedModules)
+              filterVisibleNavigationItem(item, currentRole, (authUser as any)?.allowedModules, authUser)
             )
             .filter((item): item is NonNullable<typeof item> => item !== null);
 
@@ -161,17 +155,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Sidebar Footer Indicator */}
       <div
-        className={`p-2.5 border-t transition-colors ${
-          isDark ? 'border-slate-800/70 bg-slate-900/30' : 'border-slate-150 bg-slate-50/70'
-        }`}
+        className={`p-2.5 border-t transition-colors ${isDark ? 'border-slate-800/70 bg-slate-900/30' : 'border-slate-150 bg-slate-50/70'
+          }`}
       >
         {!collapsed ? (
           <div
-            className={`rounded-xl p-2.5 border transition-colors ${
-              isDark
-                ? 'bg-slate-900/60 border-slate-800/80 text-slate-300'
-                : 'bg-white border-slate-200/80 text-slate-700 shadow-2xs'
-            }`}
+            className={`rounded-xl p-2.5 border transition-colors ${isDark
+              ? 'bg-slate-900/60 border-slate-800/80 text-slate-300'
+              : 'bg-white border-slate-200/80 text-slate-700 shadow-2xs'
+              }`}
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 min-w-0">
@@ -196,11 +188,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onClick={() => setShowLogoutConfirm(true)}
                 title="Log Out"
                 aria-label="Log Out"
-                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                  isDark
-                    ? 'hover:bg-rose-950/50 text-slate-400 hover:text-rose-400'
-                    : 'hover:bg-rose-50 text-slate-400 hover:text-rose-600'
-                }`}
+                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${isDark
+                  ? 'hover:bg-rose-950/50 text-slate-400 hover:text-rose-400'
+                  : 'hover:bg-rose-50 text-slate-400 hover:text-rose-600'
+                  }`}
               >
                 <LogOut className="w-3.5 h-3.5" />
               </button>
@@ -213,11 +204,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
               onClick={() => setShowLogoutConfirm(true)}
               title="Log Out"
               aria-label="Log Out"
-              className={`p-2 rounded-lg transition-colors cursor-pointer ${
-                isDark
-                  ? 'hover:bg-rose-950/50 text-slate-400 hover:text-rose-400'
-                  : 'hover:bg-rose-50 text-slate-400 hover:text-rose-600'
-              }`}
+              className={`p-2 rounded-lg transition-colors cursor-pointer ${isDark
+                ? 'hover:bg-rose-950/50 text-slate-400 hover:text-rose-400'
+                : 'hover:bg-rose-50 text-slate-400 hover:text-rose-600'
+                }`}
             >
               <LogOut className="w-4 h-4" />
             </button>

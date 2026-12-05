@@ -12,6 +12,7 @@
  */
 
 export interface SecurityUserLike {
+  id?: string | number | null;
   isSuperAdmin?: boolean | null;
   accessRole?: string | null;
   role?: string | null;
@@ -123,6 +124,48 @@ export const isSuperAdminOrSystemAdmin = (entity?: SecurityUserLike | null): boo
     r === 'system administrator' ||
     r === 'system admin'
   );
+};
+
+const DAILY_REPORTS_EXACT_ROLES = new Set([
+  'super admin',
+  'superadmin',
+  'super_admin',
+  'system administrator',
+  'system admin',
+  'systemadministrator',
+  'manager',
+  'sales manager',
+  'project manager',
+  'delivery manager',
+  'engineering manager',
+  'tech lead',
+  'tech lead / solutions architect',
+  'lead software engineer',
+  'team lead',
+  'project lead',
+  'technical lead',
+  'qa lead',
+]);
+
+const matchesDailyReportRole = (rawRole?: string | null): boolean => {
+  if (!rawRole) return false;
+  const norm = rawRole.trim().toLowerCase();
+  if (!norm) return false;
+  return (
+    DAILY_REPORTS_EXACT_ROLES.has(norm) ||
+    /\bmanager\b/i.test(norm) ||
+    /\blead\b/i.test(norm)
+  );
+};
+
+/**
+ * Checks if user is allowed to access the Daily Task Updates & Team Reports module.
+ * Restricted exclusively to: System Administrator, Super Admin, Manager, and Lead roles.
+ */
+export const canAccessDailyTaskReports = (entity?: SecurityUserLike | null): boolean => {
+  if (!entity) return false;
+  if (isSuperAdminOrSystemAdmin(entity)) return true;
+  return matchesDailyReportRole(entity.accessRole) || matchesDailyReportRole(entity.role);
 };
 
 /**

@@ -25,6 +25,7 @@ import {
   BarChart3,
   ExternalLink,
   X,
+  ShieldAlert,
 } from 'lucide-react';
 import {
   DeliveryProjectRecord,
@@ -44,6 +45,7 @@ import { EmployeeSelect } from '../../components/common/EmployeeSelect';
 import { TaskDetailsModal } from '../../components/projects/TaskDetailsModal';
 import { KANBAN_STAGE_OPTIONS } from '../../components/projects/DailyTaskUpdateModal';
 import { useAuth } from '../../context/AuthContext';
+import { canAccessDailyTaskReports } from '../../utils/securityUtils';
 
 const DATE_PRESETS: { id: NonNullable<SuperAdminTrackerQueryParams['datePreset']>; label: string }[] = [
   { id: 'TODAY', label: 'Today' },
@@ -55,6 +57,7 @@ const DATE_PRESETS: { id: NonNullable<SuperAdminTrackerQueryParams['datePreset']
 
 export const SuperAdminDailyTasksPage: React.FC = () => {
   const { user: authUser } = useAuth();
+  const hasTrackerAccess = canAccessDailyTaskReports(authUser);
   const [data, setData] = useState<SuperAdminDailyTrackerResponse | null>(null);
   const [projects, setProjects] = useState<DeliveryProjectRecord[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -86,6 +89,7 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
   }, [search]);
 
   useEffect(() => {
+    if (!hasTrackerAccess) return;
     Promise.all([
       fetchProjects().catch(() => []),
       fetchEmployees({ status: 'all', size: 300 }).catch(() => ({ content: [] })),
@@ -93,9 +97,13 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
       setProjects(projList || []);
       setEmployees(empRes?.content || []);
     });
-  }, []);
+  }, [hasTrackerAccess]);
 
   const loadTracker = useCallback(async () => {
+    if (!hasTrackerAccess) {
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
       setError(null);
@@ -128,6 +136,7 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
     taskStatus,
     complianceFilter,
     debouncedSearch,
+    hasTrackerAccess,
   ]);
 
   useEffect(() => {
@@ -310,8 +319,8 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
       employeeId === 'ALL'
         ? 'All Employees'
         : selectedEmpObj
-        ? `${selectedEmpObj.name} (${selectedEmpObj.employeeCode})`
-        : `Employee #${employeeId}`;
+          ? `${selectedEmpObj.name} (${selectedEmpObj.employeeCode})`
+          : `Employee #${employeeId}`;
 
     const selectedProjObj =
       projectId !== 'ALL' && projectId !== 'NONE'
@@ -321,10 +330,10 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
       projectId === 'ALL'
         ? 'All Projects'
         : projectId === 'NONE'
-        ? 'General / Intern Work'
-        : selectedProjObj
-        ? `[${selectedProjObj.projectCode}] ${selectedProjObj.name}`
-        : `Project #${projectId}`;
+          ? 'General / Intern Work'
+          : selectedProjObj
+            ? `[${selectedProjObj.projectCode}] ${selectedProjObj.name}`
+            : `Project #${projectId}`;
 
     const presetLabel = DATE_PRESETS.find((p) => p.id === datePreset)?.label || datePreset;
     const stageLabel =
@@ -337,8 +346,8 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
       complianceFilter === 'MISSING'
         ? 'Missing Update Only'
         : complianceFilter === 'UPDATED'
-        ? 'Updated Only'
-        : 'All Employees';
+          ? 'Updated Only'
+          : 'All Employees';
 
     // Header
     doc.setFont('helvetica', 'bold');
@@ -366,8 +375,7 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
     // Applied Filters Summary Box
     const filterLines = [
       `Date: ${data.dateFrom} to ${data.dateTo} (${presetLabel})   |   Employee: ${empLabel}   |   Project: ${projLabel}`,
-      `Department: ${department === 'ALL' ? 'All Departments' : department}   |   Update Type: ${typeLabel}   |   Kanban Stage: ${stageLabel}   |   Compliance: ${compLabel}${
-        debouncedSearch.trim() ? `   |   Search: "${debouncedSearch.trim()}"` : ''
+      `Department: ${department === 'ALL' ? 'All Departments' : department}   |   Update Type: ${typeLabel}   |   Kanban Stage: ${stageLabel}   |   Compliance: ${compLabel}${debouncedSearch.trim() ? `   |   Search: "${debouncedSearch.trim()}"` : ''
       }`,
     ];
     doc.setFillColor(245, 243, 255);
@@ -602,11 +610,27 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
     complianceFilter !== 'ALL' ||
     search.trim() !== '';
 
+  if (!hasTrackerAccess) {
+    return (
+      <div className="min-h-[65vh] flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/40 rounded-2xl p-8 text-center shadow-lg">
+          <div className="w-14 h-14 rounded-2xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 flex items-center justify-center mx-auto mb-4">
+            <ShieldAlert className="w-7 h-7 text-rose-600 dark:text-rose-400" />
+          </div>
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white">Access Restricted</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
+            Daily Task Updates &amp; Team Reports is strictly restricted to System Administrator, Super Admin, Manager, and Lead roles only.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Daily Task Updates & Team Reports"
-        description="Super Admin tracker for today’s task logs, missing updates, Half Day / Leave notes, and Kanban-synced work reports across all projects."
+        description="Team tracker for daily task logs, missing updates, Half Day / Leave notes, and Kanban-synced work reports (System Administrator, Super Admin, Manager & Lead access)."
         actions={
           <div className="flex items-center gap-2 flex-wrap">
             <button
@@ -680,11 +704,10 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
             setComplianceFilter('UPDATED');
             setActiveTab('COMPLIANCE');
           }}
-          className={`bg-white dark:bg-slate-900 border p-4 rounded-2xl shadow-2xs cursor-pointer transition-all ${
-            complianceFilter === 'UPDATED'
-              ? 'border-emerald-500 ring-2 ring-emerald-500/20'
-              : 'border-slate-200/80 dark:border-slate-800 hover:border-emerald-400'
-          }`}
+          className={`bg-white dark:bg-slate-900 border p-4 rounded-2xl shadow-2xs cursor-pointer transition-all ${complianceFilter === 'UPDATED'
+            ? 'border-emerald-500 ring-2 ring-emerald-500/20'
+            : 'border-slate-200/80 dark:border-slate-800 hover:border-emerald-400'
+            }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Team Updated</span>
@@ -702,11 +725,10 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
             setComplianceFilter(complianceFilter === 'MISSING' ? 'ALL' : 'MISSING');
             setActiveTab('COMPLIANCE');
           }}
-          className={`bg-white dark:bg-slate-900 border p-4 rounded-2xl shadow-2xs cursor-pointer transition-all ${
-            complianceFilter === 'MISSING'
-              ? 'border-rose-500 ring-2 ring-rose-500/20'
-              : 'border-slate-200/80 dark:border-slate-800 hover:border-rose-400'
-          }`}
+          className={`bg-white dark:bg-slate-900 border p-4 rounded-2xl shadow-2xs cursor-pointer transition-all ${complianceFilter === 'MISSING'
+            ? 'border-rose-500 ring-2 ring-rose-500/20'
+            : 'border-slate-200/80 dark:border-slate-800 hover:border-rose-400'
+            }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Missing Updates</span>
@@ -725,11 +747,10 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
             setUpdateType(updateType === 'COMPLETED' ? 'ALL' : 'COMPLETED');
             setActiveTab('UPDATES');
           }}
-          className={`bg-white dark:bg-slate-900 border p-4 rounded-2xl shadow-2xs cursor-pointer transition-all ${
-            updateType === 'COMPLETED'
-              ? 'border-emerald-500 ring-2 ring-emerald-500/20'
-              : 'border-slate-200/80 dark:border-slate-800 hover:border-emerald-400'
-          }`}
+          className={`bg-white dark:bg-slate-900 border p-4 rounded-2xl shadow-2xs cursor-pointer transition-all ${updateType === 'COMPLETED'
+            ? 'border-emerald-500 ring-2 ring-emerald-500/20'
+            : 'border-slate-200/80 dark:border-slate-800 hover:border-emerald-400'
+            }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Completed Tasks</span>
@@ -746,11 +767,10 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
             setUpdateType(updateType === 'BLOCKED' ? 'ALL' : 'BLOCKED');
             setActiveTab('UPDATES');
           }}
-          className={`bg-white dark:bg-slate-900 border p-4 rounded-2xl shadow-2xs cursor-pointer transition-all ${
-            updateType === 'BLOCKED' || updateType === 'NO_WORK_TODAY'
-              ? 'border-amber-500 ring-2 ring-amber-500/20'
-              : 'border-slate-200/80 dark:border-slate-800 hover:border-amber-400'
-          }`}
+          className={`bg-white dark:bg-slate-900 border p-4 rounded-2xl shadow-2xs cursor-pointer transition-all ${updateType === 'BLOCKED' || updateType === 'NO_WORK_TODAY'
+            ? 'border-amber-500 ring-2 ring-amber-500/20'
+            : 'border-slate-200/80 dark:border-slate-800 hover:border-amber-400'
+            }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Blocked / No Work</span>
@@ -798,11 +818,10 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
                     setDateTo(data.dateTo);
                   }
                 }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                  datePreset === p.id
-                    ? 'bg-[#5B4DB7] text-white border-[#5B4DB7] shadow-xs'
-                    : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
-                }`}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${datePreset === p.id
+                  ? 'bg-[#5B4DB7] text-white border-[#5B4DB7] shadow-xs'
+                  : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                  }`}
               >
                 {p.label}
               </button>
@@ -980,11 +999,10 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('UPDATES')}
-          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${
-            activeTab === 'UPDATES'
-              ? 'bg-[#5B4DB7] text-white shadow-xs'
-              : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50'
-          }`}
+          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${activeTab === 'UPDATES'
+            ? 'bg-[#5B4DB7] text-white shadow-xs'
+            : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50'
+            }`}
         >
           <ClipboardCheck className="w-3.5 h-3.5" />
           <span>Daily Task Updates ({updates.length})</span>
@@ -993,11 +1011,10 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('COMPLIANCE')}
-          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${
-            activeTab === 'COMPLIANCE'
-              ? 'bg-[#5B4DB7] text-white shadow-xs'
-              : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50'
-          }`}
+          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${activeTab === 'COMPLIANCE'
+            ? 'bg-[#5B4DB7] text-white shadow-xs'
+            : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50'
+            }`}
         >
           <Users className="w-3.5 h-3.5" />
           <span>Team Compliance &amp; Missing ({complianceRows.length})</span>
@@ -1006,11 +1023,10 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab('REPORTS')}
-          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${
-            activeTab === 'REPORTS'
-              ? 'bg-[#5B4DB7] text-white shadow-xs'
-              : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50'
-          }`}
+          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${activeTab === 'REPORTS'
+            ? 'bg-[#5B4DB7] text-white shadow-xs'
+            : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50'
+            }`}
         >
           <BarChart3 className="w-3.5 h-3.5" />
           <span>Summary Reports &amp; Exports</span>

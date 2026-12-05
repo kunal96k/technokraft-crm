@@ -1,12 +1,14 @@
 import React from 'react';
 import { Navigate, useLocation, Outlet } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { canAccessDailyTaskReports, isSuperAdminOrSystemAdmin } from '../../utils/securityUtils';
 import { Loader2, ShieldAlert, ArrowLeft } from 'lucide-react';
 
 interface ProtectedRouteProps {
   allowedRoles?: string[];
   moduleKey?: string;
   requireSuperAdmin?: boolean;
+  requireDailyReportsAccess?: boolean;
   children?: React.ReactNode;
 }
 
@@ -14,6 +16,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   allowedRoles,
   moduleKey,
   requireSuperAdmin = false,
+  requireDailyReportsAccess = false,
   children,
 }) => {
   const { isAuthenticated, isLoading, user, hasRole } = useAuth();
@@ -41,18 +44,14 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   }
 
   // Check authorization
-  const roleStr = (user.accessRole || user.role || '').toLowerCase();
-  const isSuperAdminOrSystemAdmin =
-    roleStr === 'super admin' ||
-    roleStr === 'superadmin' ||
-    roleStr === 'system administrator' ||
-    roleStr === 'system admin' ||
-    Boolean(user.isSuperAdmin);
+  const isSuperAdminUser = isSuperAdminOrSystemAdmin(user);
 
   let isAuthorized = true;
   if (requireSuperAdmin) {
-    isAuthorized = isSuperAdminOrSystemAdmin;
-  } else if (!isSuperAdminOrSystemAdmin) {
+    isAuthorized = isSuperAdminUser;
+  } else if (requireDailyReportsAccess) {
+    isAuthorized = canAccessDailyTaskReports(user);
+  } else if (!isSuperAdminUser) {
     if (moduleKey && user.allowedModules !== undefined && user.allowedModules !== null && Array.isArray(user.allowedModules)) {
       isAuthorized = user.allowedModules.includes(moduleKey);
     } else if (allowedRoles && allowedRoles.length > 0) {
@@ -71,7 +70,9 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
             {requireSuperAdmin
               ? 'This module contains sensitive system audit logs and is strictly restricted to Super Admin and System Administrator roles only.'
-              : `Your role (${user.accessRole || user.role}) does not have authorization permissions to access this CRM module.`}
+              : requireDailyReportsAccess
+                ? 'Daily Task Updates & Team Reports is restricted exclusively to System Administrator, Super Admin, Manager, and Lead roles only.'
+                : `Your role (${user.accessRole || user.role}) does not have authorization permissions to access this CRM module.`}
           </p>
           <div className="mt-6 flex justify-center">
             <a

@@ -35,11 +35,11 @@ import { CreateProjectModal } from '../../components/projects/CreateProjectModal
 import { EditProjectModal } from '../../components/projects/EditProjectModal';
 import { EmployeeAvatar } from '../../components/common/EmployeeAvatar';
 import { useAuth } from '../../context/AuthContext';
-import { isCurrentUserSuperAdmin } from '../../utils/securityUtils';
+import { canAccessDailyTaskReports } from '../../utils/securityUtils';
 
 export const ProjectsListPage: React.FC = () => {
   const { user: authUser } = useAuth();
-  const isSuperAdmin = isCurrentUserSuperAdmin(authUser);
+  const canViewDailyReports = canAccessDailyTaskReports(authUser);
   const navigate = useNavigate();
   const [projects, setProjects] = useState<DeliveryProjectRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -295,7 +295,7 @@ export const ProjectsListPage: React.FC = () => {
               <Users className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>My Work</span>
             </Link>
-            {isSuperAdmin && (
+            {canViewDailyReports && (
               <Link
                 to="/projects/daily-updates"
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#5B4DB7] dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 rounded-xl hover:bg-purple-100 dark:hover:bg-purple-900/60 transition-colors shadow-2xs"
@@ -320,11 +320,10 @@ export const ProjectsListPage: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div
           onClick={() => handleStatusFilter('ALL')}
-          className={`p-4 rounded-2xl border transition-all duration-200 cursor-pointer ${
-            statusFilter === 'ALL'
-              ? 'bg-white dark:bg-slate-900 border-[#5B4DB7] ring-2 ring-[#5B4DB7]/20 shadow-md'
-              : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700'
-          }`}
+          className={`p-4 rounded-2xl border transition-all duration-200 cursor-pointer ${statusFilter === 'ALL'
+            ? 'bg-white dark:bg-slate-900 border-[#5B4DB7] ring-2 ring-[#5B4DB7]/20 shadow-md'
+            : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700'
+            }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Active Projects</span>
@@ -340,11 +339,10 @@ export const ProjectsListPage: React.FC = () => {
 
         <div
           onClick={() => handleStatusFilter(statusFilter === 'ACTIVE' ? 'ALL' : 'ACTIVE')}
-          className={`p-4 rounded-2xl border transition-all duration-200 cursor-pointer ${
-            statusFilter === 'ACTIVE' || statusFilter === 'PLANNING'
-              ? 'bg-white dark:bg-slate-900 border-blue-500 ring-2 ring-blue-500/20 shadow-md'
-              : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700'
-          }`}
+          className={`p-4 rounded-2xl border transition-all duration-200 cursor-pointer ${statusFilter === 'ACTIVE' || statusFilter === 'PLANNING'
+            ? 'bg-white dark:bg-slate-900 border-blue-500 ring-2 ring-blue-500/20 shadow-md'
+            : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700'
+            }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-slate-500 dark:text-slate-400">In Development</span>
@@ -360,11 +358,10 @@ export const ProjectsListPage: React.FC = () => {
 
         <div
           onClick={() => handleStatusFilter(statusFilter === 'CLIENT_REVIEW' ? 'ALL' : 'CLIENT_REVIEW')}
-          className={`p-4 rounded-2xl border transition-all duration-200 cursor-pointer ${
-            statusFilter === 'CLIENT_REVIEW'
-              ? 'bg-white dark:bg-slate-900 border-amber-500 ring-2 ring-amber-500/20 shadow-md'
-              : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700'
-          }`}
+          className={`p-4 rounded-2xl border transition-all duration-200 cursor-pointer ${statusFilter === 'CLIENT_REVIEW'
+            ? 'bg-white dark:bg-slate-900 border-amber-500 ring-2 ring-amber-500/20 shadow-md'
+            : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700'
+            }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-slate-500 dark:text-slate-400">QA & Review</span>
@@ -380,11 +377,10 @@ export const ProjectsListPage: React.FC = () => {
 
         <div
           onClick={() => handleStatusFilter(statusFilter === 'COMPLETED' ? 'ALL' : 'COMPLETED')}
-          className={`p-4 rounded-2xl border transition-all duration-200 cursor-pointer ${
-            statusFilter === 'COMPLETED'
-              ? 'bg-white dark:bg-slate-900 border-emerald-500 ring-2 ring-emerald-500/20 shadow-md'
-              : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700'
-          }`}
+          className={`p-4 rounded-2xl border transition-all duration-200 cursor-pointer ${statusFilter === 'COMPLETED'
+            ? 'bg-white dark:bg-slate-900 border-emerald-500 ring-2 ring-emerald-500/20 shadow-md'
+            : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 shadow-2xs hover:border-slate-300 dark:hover:border-slate-700'
+            }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Delivered / Live</span>
@@ -760,11 +756,10 @@ export const ProjectsListPage: React.FC = () => {
                         type="button"
                         onClick={() => setCurrentPage(pageNum)}
                         disabled={loading}
-                        className={`min-w-[28px] h-7 px-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                          isActive
-                            ? 'bg-[#5B4DB7] text-white shadow-xs'
-                            : 'border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
-                        }`}
+                        className={`min-w-[28px] h-7 px-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${isActive
+                          ? 'bg-[#5B4DB7] text-white shadow-xs'
+                          : 'border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
+                          }`}
                       >
                         {pageNum + 1}
                       </button>

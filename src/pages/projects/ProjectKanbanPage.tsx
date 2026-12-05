@@ -40,7 +40,7 @@ import { DeleteTaskModal } from '../../components/projects/DeleteTaskModal';
 import { DailyTaskUpdateModal } from '../../components/projects/DailyTaskUpdateModal';
 import { getUpdateTypeMeta } from '../../services/dailyTaskUpdateService';
 import { useAuth } from '../../context/AuthContext';
-import { isCurrentUserSuperAdmin } from '../../utils/securityUtils';
+import { canAccessDailyTaskReports } from '../../utils/securityUtils';
 
 const ORDERED_STATUS_LIST: TaskStatus[] = [
   'BACKLOG',
@@ -55,7 +55,7 @@ const ORDERED_STATUS_LIST: TaskStatus[] = [
 
 export const ProjectKanbanPage: React.FC = () => {
   const { user: authUser } = useAuth();
-  const isSuperAdmin = isCurrentUserSuperAdmin(authUser);
+  const canViewDailyReports = canAccessDailyTaskReports(authUser);
   const { id: routeProjectId } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -187,11 +187,11 @@ export const ProjectKanbanPage: React.FC = () => {
       prev.map((t) =>
         t.id === taskId
           ? {
-              ...t,
-              status: newStatus,
-              defectNotes: defectNotes || t.defectNotes,
-              updatedAt: new Date().toISOString(),
-            }
+            ...t,
+            status: newStatus,
+            defectNotes: defectNotes || t.defectNotes,
+            updatedAt: new Date().toISOString(),
+          }
           : t
       )
     );
@@ -346,11 +346,10 @@ export const ProjectKanbanPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setViewMode('board')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  viewMode === 'board'
-                    ? 'bg-white dark:bg-slate-700 text-[#5B4DB7] dark:text-purple-300 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${viewMode === 'board'
+                  ? 'bg-white dark:bg-slate-700 text-[#5B4DB7] dark:text-purple-300 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
                 <span>Kanban</span>
@@ -358,11 +357,10 @@ export const ProjectKanbanPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setViewMode('list')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  viewMode === 'list'
-                    ? 'bg-white dark:bg-slate-700 text-[#5B4DB7] dark:text-purple-300 shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${viewMode === 'list'
+                  ? 'bg-white dark:bg-slate-700 text-[#5B4DB7] dark:text-purple-300 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
               >
                 <List className="w-3.5 h-3.5" />
                 <span>List View</span>
@@ -386,7 +384,7 @@ export const ProjectKanbanPage: React.FC = () => {
               <span>My Tasks</span>
             </Link>
 
-            {isSuperAdmin && (
+            {canViewDailyReports && (
               <Link
                 to="/projects/daily-updates"
                 className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 dark:hover:bg-purple-900/60 text-[#5B4DB7] dark:text-purple-300 border border-purple-200 dark:border-purple-800 rounded-xl text-xs font-semibold transition-colors shadow-2xs"
@@ -504,11 +502,10 @@ export const ProjectKanbanPage: React.FC = () => {
                         <span>{task.taskKey}</span>
                         {task.isPostDelivery && (
                           <span
-                            className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${
-                              task.billingType === 'BILLABLE_CR'
-                                ? 'text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800'
-                                : 'text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-800'
-                            }`}
+                            className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${task.billingType === 'BILLABLE_CR'
+                              ? 'text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800'
+                              : 'text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 border-rose-200 dark:border-rose-800'
+                              }`}
                           >
                             {task.billingType === 'BILLABLE_CR' ? '⚡ CR' : '🐞 Hotfix'}
                           </span>
