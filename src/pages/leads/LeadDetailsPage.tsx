@@ -58,6 +58,9 @@ import {
   downloadAttachmentFile,
 } from '../../services/leadService';
 import { getInitials, getAvatarColor } from '../../utils/avatarUtils';
+import { fetchPaymentAccountByLead, getPaymentStatusMeta } from '../../services/paymentService';
+import { PaymentAccountRecord } from '../../types/payments';
+import { formatCurrencyINR } from '../../utils/currencyFormatters';
 import { EmployeeAvatar } from '../../components/common/EmployeeAvatar';
 import { useAuth } from '../../context/AuthContext';
 
@@ -71,6 +74,14 @@ export const LeadDetailsPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [currentStatus, setCurrentStatus] = useState<LeadStatus>('NEW');
   const [isAssignModalOpen, setIsAssignModalOpen] = useState<boolean>(false);
+  const [linkedPaymentAccount, setLinkedPaymentAccount] = useState<PaymentAccountRecord | null>(null);
+
+  useEffect(() => {
+    if (!lead?.id) return;
+    fetchPaymentAccountByLead(lead.id)
+      .then((acc) => setLinkedPaymentAccount(acc))
+      .catch(() => setLinkedPaymentAccount(null));
+  }, [lead?.id]);
 
   // Server-side paginated activities state (25 timeline logs per page)
   const [paginatedActivities, setPaginatedActivities] = useState<LeadActivity[]>([]);
@@ -424,6 +435,38 @@ export const LeadDetailsPage: React.FC = () => {
           <span className="font-mono text-slate-700 dark:text-slate-300 font-medium">{lead.leadCode}</span>
         </div>
       </div>
+
+      {/* Linked Won Deal & Payment Summary (if exists) */}
+      {linkedPaymentAccount && (
+        <div className="bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-900/50 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-mono font-bold text-[#5B4DB7] dark:text-purple-300">
+                {linkedPaymentAccount.accountCode}
+              </span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getPaymentStatusMeta(linkedPaymentAccount.paymentStatus).badgeClass}`}>
+                {getPaymentStatusMeta(linkedPaymentAccount.paymentStatus).label}
+              </span>
+              <span className="font-semibold text-slate-700 dark:text-slate-200">
+                Won Deal Payment Summary
+              </span>
+            </div>
+            <p className="text-slate-600 dark:text-slate-300 font-mono">
+              Contract: <strong>{formatCurrencyINR(linkedPaymentAccount.totalContractValue)}</strong> • Paid:{' '}
+              <strong className="text-emerald-700 dark:text-emerald-400">{formatCurrencyINR(linkedPaymentAccount.totalPaidAmount)}</strong> • Remaining:{' '}
+              <strong className="text-amber-700 dark:text-amber-400">{formatCurrencyINR(linkedPaymentAccount.remainingAmount)}</strong>
+              {linkedPaymentAccount.nextDueDate ? ` • Next Due: ${linkedPaymentAccount.nextDueDate}` : ''}
+            </p>
+          </div>
+          <Link
+            to={`/payments/${linkedPaymentAccount.id}`}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#5B4DB7] text-white font-semibold hover:bg-[#4E41A2] shrink-0"
+          >
+            <span>Open Payment Ledger</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      )}
 
       {/* Lead Details Master Header Card */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-5 sm:p-6 shadow-2xs">

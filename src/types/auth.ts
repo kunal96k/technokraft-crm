@@ -36,6 +36,11 @@ export interface AuthUser {
   todayBreakTime?: string;
   permissions: string[];
   allowedModules?: string[];
+  userType?: 'EMPLOYEE' | 'COLLEGE_USER' | string;
+  collegeId?: number;
+  collegeName?: string;
+  collegeCode?: string;
+  collegeDesignation?: string;
   shiftStartTime?: string;
   shiftEndTime?: string;
 }
@@ -54,6 +59,7 @@ export interface LoginCredentials {
   usernameOrEmail: string;
   password: string;
   rememberMe?: boolean;
+  loginType?: 'EMPLOYEE' | 'COLLEGE';
 }
 
 export interface LoginResponse {

@@ -891,7 +891,7 @@ export const AddLeadPage: React.FC = () => {
                   type="text"
                   value={companyName}
                   onChange={(e) => handleCompanyNameChange(e.target.value)}
-                  placeholder="e.g. Apex Enterprise Solutions Pvt Ltd"
+                  placeholder="Enter company name"
                   className={`w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border rounded-lg text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors focus:outline-none focus:ring-2 focus:ring-[#5B4DB7] ${
                     errors.companyName
                       ? 'border-rose-400 bg-rose-50/20 dark:bg-rose-950/20'
@@ -910,7 +910,7 @@ export const AddLeadPage: React.FC = () => {
                   type="text"
                   value={website}
                   onChange={(e) => setWebsite(e.target.value)}
-                  placeholder="e.g. https://apexsolutions.com"
+                  placeholder="Enter company website URL"
                   className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]"
                 />
               </div>
@@ -960,7 +960,7 @@ export const AddLeadPage: React.FC = () => {
                     type="text"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
-                    placeholder="e.g. Pune"
+                    placeholder="Enter city"
                     className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]"
                   />
                 </div>
@@ -970,7 +970,7 @@ export const AddLeadPage: React.FC = () => {
                     type="text"
                     value={state}
                     onChange={(e) => setState(e.target.value)}
-                    placeholder="e.g. Maharashtra"
+                    placeholder="Enter state"
                     className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]"
                   />
                 </div>
@@ -983,7 +983,7 @@ export const AddLeadPage: React.FC = () => {
                   type="text"
                   value={companyLinkedIn}
                   onChange={(e) => setCompanyLinkedIn(e.target.value)}
-                  placeholder="e.g. linkedin.com/company/apex-solutions"
+                  placeholder="Enter company LinkedIn URL"
                   className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]"
                 />
               </div>
@@ -1031,7 +1031,7 @@ export const AddLeadPage: React.FC = () => {
                     setContactPerson(e.target.value);
                     if (errors.contactPerson) setErrors((prev) => ({ ...prev, contactPerson: '' }));
                   }}
-                  placeholder="e.g. Kunal Patil"
+                  placeholder="Enter contact person name"
                   className={`w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border rounded-lg text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#5B4DB7] ${
                     errors.contactPerson
                       ? 'border-rose-400 bg-rose-50/20 dark:bg-rose-950/20'
@@ -1050,7 +1050,7 @@ export const AddLeadPage: React.FC = () => {
                   type="text"
                   value={designation}
                   onChange={(e) => setDesignation(e.target.value)}
-                  placeholder="e.g. Chief Technology Officer / IT Director"
+                  placeholder="Enter designation / job title"
                   className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]"
                 />
               </div>
@@ -1064,7 +1064,7 @@ export const AddLeadPage: React.FC = () => {
                   type="email"
                   value={email}
                   onChange={(e) => handleEmailChange(e.target.value)}
-                  placeholder="e.g. kunal.patil@apexsolutions.com"
+                  placeholder="Enter email address"
                   className={`w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border rounded-lg text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#5B4DB7] ${
                     errors.email
                       ? 'border-rose-400 bg-rose-50/20 dark:bg-rose-950/20'
@@ -1088,7 +1088,7 @@ export const AddLeadPage: React.FC = () => {
                     setPhone(e.target.value);
                     if (errors.phone) setErrors((prev) => ({ ...prev, phone: '' }));
                   }}
-                  placeholder="e.g. +91 98230 11223"
+                  placeholder="Enter mobile number"
                   className={`w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border rounded-lg text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#5B4DB7] ${
                     errors.phone
                       ? 'border-rose-400 bg-rose-50/20 dark:bg-rose-950/20'
@@ -1107,7 +1107,7 @@ export const AddLeadPage: React.FC = () => {
                   type="tel"
                   value={alternatePhone}
                   onChange={(e) => setAlternatePhone(e.target.value)}
-                  placeholder="e.g. +91 20 6712 3456"
+                  placeholder="Enter alternate / office phone number"
                   className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]"
                 />
               </div>
@@ -1119,7 +1119,7 @@ export const AddLeadPage: React.FC = () => {
                   type="text"
                   value={contactLinkedIn}
                   onChange={(e) => setContactLinkedIn(e.target.value)}
-                  placeholder="e.g. linkedin.com/in/kunal-patil-cto"
+                  placeholder="Enter contact LinkedIn profile URL"
                   className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]"
                 />
               </div>

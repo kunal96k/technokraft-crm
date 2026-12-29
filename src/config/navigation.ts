@@ -10,9 +10,17 @@ import {
   UserCheck,
   Settings,
   ShieldCheck,
+  IndianRupee,
+  GraduationCap,
 } from 'lucide-react';
 import { NavigationSection, NavigationItem, UserRole } from '../types/navigation';
-import { canAccessDailyTaskReports, SecurityUserLike } from '../utils/securityUtils';
+import {
+  canAccessDailyTaskReports,
+  canManagePayments,
+  isSystemAdministrator,
+  isCollegePortalUser,
+  SecurityUserLike,
+} from '../utils/securityUtils';
 
 export const NAVIGATION_CONFIG: NavigationSection[] = [
   {
@@ -127,6 +135,12 @@ export const NAVIGATION_CONFIG: NavigationSection[] = [
             title: 'Proposals',
             path: '/opportunities/proposals',
           },
+          {
+            id: 'payments',
+            title: 'Payments & Installments',
+            path: '/payments',
+            roles: ['Super Admin', 'System Administrator', 'Manager', 'Sales Manager', 'Project Manager'],
+          },
         ],
       },
     ],
@@ -198,6 +212,12 @@ export const NAVIGATION_CONFIG: NavigationSection[] = [
             title: 'Analytics',
             path: '/reports/analytics',
           },
+          {
+            id: 'payments-report',
+            title: 'Payments Report',
+            path: '/reports/payments',
+            roles: ['Super Admin', 'System Administrator', 'Manager', 'Sales Manager', 'Project Manager'],
+          },
         ],
       },
     ],
@@ -216,11 +236,17 @@ export const NAVIGATION_CONFIG: NavigationSection[] = [
             id: 'employee-list',
             title: 'Employee List',
             path: '/employees',
+            roles: ['System Administrator'],
           },
           {
             id: 'attendance',
             title: 'Attendance',
             path: '/employees/attendance',
+          },
+          {
+            id: 'company-calendar',
+            title: 'Company Calendar',
+            path: '/employees/calendar',
           },
         ],
       },
@@ -229,14 +255,70 @@ export const NAVIGATION_CONFIG: NavigationSection[] = [
         title: 'Audit Logs',
         path: '/audit-logs',
         icon: ShieldCheck,
-        roles: ['Super Admin'],
+        roles: ['System Administrator'],
+      },
+      {
+        id: 'colleges',
+        title: 'Colleges & Authorities',
+        path: '/colleges',
+        icon: GraduationCap,
+        roles: ['System Administrator'],
       },
       {
         id: 'settings',
         title: 'Settings',
         path: '/settings/general',
         icon: Settings,
-        roles: ['Super Admin', 'Admin', 'Sales Manager', 'Manager'],
+        roles: ['System Administrator'],
+      },
+    ],
+  },
+];
+
+/**
+ * Isolated Read-Only Sidebar Navigation specifically for Partner College Authorities
+ * (Principal, HOD, T&P Coordinator, CR, Monitor).
+ */
+export const COLLEGE_NAVIGATION_CONFIG: NavigationSection[] = [
+  {
+    id: 'college-portal-overview',
+    sectionTitle: 'College Authority Portal',
+    items: [
+      {
+        id: 'college-dashboard',
+        title: 'College Dashboard',
+        path: '/college/dashboard',
+        icon: LayoutDashboard,
+      },
+      {
+        id: 'college-interns',
+        title: 'Mapped Interns',
+        path: '/college/interns',
+        icon: UserCheck,
+      },
+      {
+        id: 'college-kanban',
+        title: 'Kanban Board',
+        path: '/college/kanban',
+        icon: FolderKanban,
+      },
+      {
+        id: 'college-daily-updates',
+        title: 'Daily Task Updates',
+        path: '/college/daily-updates',
+        icon: CheckSquare,
+      },
+      {
+        id: 'college-attendance',
+        title: 'Attendance & Calendar',
+        path: '/college/attendance',
+        icon: CalendarClock,
+      },
+      {
+        id: 'college-reports',
+        title: 'Intern Reports',
+        path: '/college/reports',
+        icon: BarChart3,
       },
     ],
   },
@@ -249,30 +331,41 @@ export const NAVIGATION_CONFIG: NavigationSection[] = [
 export function canViewModule(
   item: NavigationItem,
   currentRole: UserRole | string,
-  allowedModules?: string[]
+  allowedModules?: string[],
+  userEntity?: SecurityUserLike | null
 ): boolean {
+  const effectiveUser: SecurityUserLike = userEntity ?? { accessRole: String(currentRole || '') };
+
+  // College Portal users only view college portal modules granted to them in allowedModules
+  if (isCollegePortalUser(effectiveUser)) {
+    if (!item.id.startsWith('college-')) return false;
+    if (allowedModules !== undefined && allowedModules !== null && Array.isArray(allowedModules)) {
+      return allowedModules.includes(item.id);
+    }
+    return true;
+  }
+  if (item.id.startsWith('college-')) {
+    return false;
+  }
+
+  const isSysAdmin = isSystemAdministrator(effectiveUser);
   const normRole = (currentRole || '').trim().toLowerCase();
   const isSuperOrSystemAdmin =
+    isSysAdmin ||
     normRole === 'super admin' ||
-    normRole === 'superadmin' ||
-    normRole === 'system administrator' ||
-    normRole === 'system admin';
+    normRole === 'superadmin';
+
+  // Audit Logs, Colleges & Authorities, and Settings are strictly System Administrator ONLY
+  if (item.id === 'audit-logs' || item.id === 'settings' || item.id === 'colleges') {
+    return isSysAdmin;
+  }
 
   // When allowedModules is explicitly configured for this user, it dictates link access (even for Super Admin who customizes their sidebar links)
   if (allowedModules !== undefined && allowedModules !== null && Array.isArray(allowedModules)) {
-    if (item.id === 'audit-logs') {
-      return isSuperOrSystemAdmin && allowedModules.includes('employees');
-    }
     if (item.id === 'projects' || item.id === 'my-work') {
       return allowedModules.includes('projects');
     }
     return allowedModules.includes(item.id);
-  }
-
-  // Fallback if allowedModules is not explicitly set:
-  // Audit Logs is STRICTLY restricted to Super Admin / System Administrator ONLY
-  if (item.id === 'audit-logs') {
-    return isSuperOrSystemAdmin;
   }
 
   if (isSuperOrSystemAdmin) {
@@ -297,7 +390,7 @@ export function filterVisibleNavigationItem(
   allowedModules?: string[],
   userEntity?: SecurityUserLike | null
 ): NavigationItem | null {
-  if (!canViewModule(item, currentRole, allowedModules)) {
+  if (!canViewModule(item, currentRole, allowedModules, userEntity)) {
     return null;
   }
   if (!item.children || item.children.length === 0) {
@@ -306,18 +399,22 @@ export function filterVisibleNavigationItem(
   const effectiveUser: SecurityUserLike = userEntity ?? { accessRole: String(currentRole || '') };
   const normRole = (effectiveUser.accessRole || String(currentRole || '')).trim().toLowerCase();
   const normDesignation = (effectiveUser.role || '').trim().toLowerCase();
+  const isSysAdmin = isSystemAdministrator(effectiveUser);
   const isSuperOrSystemAdmin =
+    isSysAdmin ||
     normRole === 'super admin' ||
     normRole === 'superadmin' ||
-    normRole === 'system administrator' ||
-    normRole === 'system admin' ||
-    normDesignation === 'system administrator' ||
-    normDesignation === 'system admin' ||
     Boolean(effectiveUser.isSuperAdmin);
 
   const visibleChildren = item.children.filter((child) => {
+    if (child.id === 'employee-list') {
+      return isSysAdmin;
+    }
     if (child.id === 'daily-task-updates') {
       return canAccessDailyTaskReports(effectiveUser);
+    }
+    if (child.id === 'payments' || child.id === 'payments-report') {
+      return canManagePayments({ ...effectiveUser, allowedModules });
     }
     if (!child.roles || child.roles.length === 0) return true;
     if (isSuperOrSystemAdmin) return true;
@@ -341,17 +438,36 @@ export function canAccessRoute(
   userEntity?: SecurityUserLike | null
 ): boolean {
   const effectiveUser: SecurityUserLike = userEntity ?? { accessRole: String(currentRole || '') };
+  if (isCollegePortalUser(effectiveUser)) {
+    for (const section of COLLEGE_NAVIGATION_CONFIG) {
+      for (const item of section.items) {
+        if (item.path === path) {
+          return canViewModule(item, currentRole, allowedModules, effectiveUser);
+        }
+      }
+    }
+    return false;
+  }
+  if (path.startsWith('/college/') || path === '/college') {
+    return false;
+  }
   for (const section of NAVIGATION_CONFIG) {
     for (const item of section.items) {
       if (item.path === path) {
-        return canViewModule(item, currentRole, allowedModules);
+        return canViewModule(item, currentRole, allowedModules, effectiveUser);
       }
       if (item.children) {
         for (const child of item.children) {
           if (child.path === path) {
-            if (!canViewModule(item, currentRole, allowedModules)) return false;
+            if (!canViewModule(item, currentRole, allowedModules, effectiveUser)) return false;
+            if (child.id === 'employee-list') {
+              return isSystemAdministrator(effectiveUser);
+            }
             if (child.id === 'daily-task-updates') {
               return canAccessDailyTaskReports(effectiveUser);
+            }
+            if (child.id === 'payments' || child.id === 'payments-report') {
+              return canManagePayments({ ...effectiveUser, allowedModules });
             }
             return true;
           }

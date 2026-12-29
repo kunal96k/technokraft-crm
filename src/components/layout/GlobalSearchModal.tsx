@@ -21,6 +21,8 @@ import { formatCurrencyINR } from '../../utils/currencyFormatters';
 import { OpportunityRecord, ProposalRecord } from '../../types/opportunities';
 import { Lead } from '../../types/leads';
 import { Employee } from '../../types/employees';
+import { useAuth } from '../../context/AuthContext';
+import { isSystemAdministrator } from '../../utils/securityUtils';
 
 interface GlobalSearchModalProps {
   isOpen: boolean;
@@ -37,6 +39,7 @@ interface SearchItem {
 
 export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
+  const { user: authUser } = useAuth();
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [opportunities, setOpportunities] = useState<OpportunityRecord[]>([]);
@@ -99,7 +102,9 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
   const navItems: SearchItem[] = [
     { id: 'rep-1', title: 'Performance Report', category: 'Reports', subtitle: 'Sales rep activities, targets & conversion rates', path: '/reports/performance' },
     { id: 'rep-2', title: 'CRM Analytics', category: 'Reports', subtitle: 'Lead source attribution, funnel, & pipeline forecast', path: '/reports/analytics' },
-    { id: 'nav-emp', title: 'Employee Directory', category: 'Employees', subtitle: 'TechnoKraft staff, roles, workloads and targets', path: '/employees' },
+    ...(isSystemAdministrator(authUser)
+      ? [{ id: 'nav-emp', title: 'Employee Directory', category: 'Employees' as const, subtitle: 'TechnoKraft staff, roles, workloads and targets', path: '/employees' }]
+      : []),
     { id: 'nav-att', title: 'Attendance & Login Sessions', category: 'Employees', subtitle: 'Track rep working hours, punches and telemetry', path: '/employees/attendance' },
     { id: 'nav-fol', title: 'Follow-ups & Tasks', category: 'Reports', subtitle: 'Scheduled reminders, calls and client meetings', path: '/follow-ups' },
   ];

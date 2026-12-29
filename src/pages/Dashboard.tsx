@@ -28,6 +28,9 @@ import { OpportunityRecord } from '../types/opportunities';
 import { fetchLeads, fetchLeadSummary } from '../services/leadService';
 import { fetchOpportunities } from '../services/opportunityService';
 import { fetchFollowUps, fetchFollowUpStats } from '../services/followUpService';
+import { fetchPaymentSummary } from '../services/paymentService';
+import { PaymentSummaryRecord } from '../types/payments';
+import { canManagePayments } from '../utils/securityUtils';
 import { LeadStatusBadge } from '../components/leads/LeadStatusBadge';
 import { LeadPriorityBadge } from '../components/leads/LeadPriorityBadge';
 import { formatCurrencyINR } from '../utils/currencyFormatters';
@@ -59,17 +62,20 @@ export const DashboardPage: React.FC = () => {
   const [opportunities, setOpportunities] = useState<OpportunityRecord[]>([]);
   const [upcomingFollowUps, setUpcomingFollowUps] = useState<FollowUpRecord[]>([]);
   const [followUpStats, setFollowUpStats] = useState<FollowUpStats | null>(null);
+  const [paymentSummary, setPaymentSummary] = useState<PaymentSummaryRecord | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const showPaymentsWidget = canManagePayments(user);
 
   const loadDashboardData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [sumRes, leadsRes, oppRes, fuRes, fuStatRes] = await Promise.all([
+      const [sumRes, leadsRes, oppRes, fuRes, fuStatRes, paySumRes] = await Promise.all([
         fetchLeadSummary().catch(() => null),
         fetchLeads({ size: 6, sortBy: 'id', sortDirection: 'desc' }).catch(() => ({ content: [] })),
         fetchOpportunities({ size: 100 }).catch(() => ({ content: [] })),
         fetchFollowUps({ size: 5, tab: 'upcoming' }).catch(() => ({ content: [] })),
         fetchFollowUpStats().catch(() => null),
+        showPaymentsWidget ? fetchPaymentSummary().catch(() => null) : Promise.resolve(null),
       ]);
 
       if (sumRes) setSummary(sumRes.summary || sumRes);
@@ -77,16 +83,27 @@ export const DashboardPage: React.FC = () => {
       if (oppRes && oppRes.content) setOpportunities(oppRes.content);
       if (fuRes && fuRes.content) setUpcomingFollowUps(fuRes.content);
       if (fuStatRes) setFollowUpStats(fuStatRes);
+      if (paySumRes) setPaymentSummary(paySumRes);
     } catch (err) {
       console.error('Failed to load dashboard data:', err);
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [showPaymentsWidget]);
 
   useEffect(() => {
     loadDashboardData();
   }, [loadDashboardData]);
+
+  useEffect(() => {
+    const syncPayments = () => {
+      if (showPaymentsWidget) {
+        fetchPaymentSummary().then((res) => res && setPaymentSummary(res)).catch(() => {});
+      }
+    };
+    window.addEventListener('crm-payments-updated', syncPayments);
+    return () => window.removeEventListener('crm-payments-updated', syncPayments);
+  }, [showPaymentsWidget]);
 
   // Derived metrics from real data
   const totalPipelineValue = opportunities.reduce((acc, opp) => acc + (opp.estimatedValue || 0), 0);
@@ -237,6 +254,92 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Live Payments & Receivables Row (Role-Gated) */}
+      {showPaymentsWidget && paymentSummary && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <IndianRupee className="w-4 h-4 text-[#5B4DB7]" />
+              <span>Collections & Pending Installments</span>
+            </h3>
+            <div className="flex items-center gap-3 text-xs font-semibold">
+              <Link to="/payments" className="text-[#5B4DB7] hover:underline">View All Payments →</Link>
+              <Link to="/reports/payments" className="text-slate-600 dark:text-slate-400 hover:underline">Payments Report</Link>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <Link to="/payments" className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-emerald-200/70 dark:border-emerald-900/50 shadow-2xs hover:border-emerald-400 transition-colors">
+              <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Collected This Month</span>
+              <p className="text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400 mt-1.5">
+                {formatCurrencyINR(paymentSummary.collectedThisMonth)}
+              </p>
+              <p className="text-[11px] text-slate-400 mt-1">
+                All-time: {formatCurrencyINR(paymentSummary.totalCollected)} ({paymentSummary.overallCollectionRate}%)
+              </p>
+            </Link>
+            <Link to="/payments?status=PARTIALLY_PAID" className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-amber-200/70 dark:border-amber-900/50 shadow-2xs hover:border-amber-400 transition-colors">
+              <span className="text-xs font-semibold text-amber-700 dark:text-amber-300">Remaining Receivables</span>
+              <p className="text-2xl font-black font-mono text-amber-600 dark:text-amber-400 mt-1.5">
+                {formatCurrencyINR(paymentSummary.totalRemaining)}
+              </p>
+              <p className="text-[11px] text-slate-400 mt-1">
+                Of {formatCurrencyINR(paymentSummary.totalContractValue)} contracted
+              </p>
+            </Link>
+            <Link to="/payments?status=OVERDUE" className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-rose-200/70 dark:border-rose-900/50 shadow-2xs hover:border-rose-400 transition-colors">
+              <span className="text-xs font-semibold text-rose-700 dark:text-rose-300">Overdue Installments</span>
+              <p className="text-2xl font-black font-mono text-rose-600 dark:text-rose-400 mt-1.5">
+                {formatCurrencyINR(paymentSummary.overdueAmount)}
+              </p>
+              <p className="text-[11px] text-rose-500 mt-1">
+                {paymentSummary.overdueAccounts} account(s) overdue
+              </p>
+            </Link>
+            <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-blue-200/70 dark:border-blue-900/50 shadow-2xs">
+              <span className="text-xs font-semibold text-blue-700 dark:text-blue-300">Due Next 7 Days</span>
+              <p className="text-2xl font-black font-mono text-blue-600 dark:text-blue-400 mt-1.5">
+                {formatCurrencyINR(paymentSummary.dueNext7DaysAmount)}
+              </p>
+              <p className="text-[11px] text-slate-400 mt-1">
+                {paymentSummary.upcomingDue.length} upcoming reminder(s)
+              </p>
+            </div>
+          </div>
+
+          {(paymentSummary.overdueItems.length > 0 || paymentSummary.upcomingDue.length > 0) && (
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-2xs">
+              <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-3">
+                Payment Due Reminders
+              </h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {[...paymentSummary.overdueItems, ...paymentSummary.upcomingDue].slice(0, 6).map((inst) => (
+                  <Link
+                    key={inst.id}
+                    to={`/payments/${inst.accountId}`}
+                    className={`p-3 rounded-xl border text-xs flex items-center justify-between gap-2 hover:shadow-xs transition-all ${
+                      inst.daysUntilDue < 0
+                        ? 'bg-rose-50/50 dark:bg-rose-950/25 border-rose-200 dark:border-rose-900/50'
+                        : 'bg-amber-50/40 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/40'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="font-bold text-slate-900 dark:text-white truncate">{inst.companyName}</p>
+                      <p className="text-[11px] text-slate-500 truncate">{inst.title}</p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="font-mono font-bold text-slate-900 dark:text-white">{formatCurrencyINR(inst.remainingAmount)}</p>
+                      <p className={`text-[10px] font-semibold ${inst.daysUntilDue < 0 ? 'text-rose-600' : 'text-amber-600'}`}>
+                        {inst.daysUntilDue < 0 ? `${Math.abs(inst.daysUntilDue)}d overdue` : inst.daysUntilDue === 0 ? 'Due today' : `Due ${inst.dueDate}`}
+                      </p>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Main 2-Column Split: Recent Leads & Activity / Follow-ups */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

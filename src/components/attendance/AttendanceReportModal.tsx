@@ -16,11 +16,16 @@ import {
   Trash2,
   RefreshCw,
   Sparkles,
+  Percent,
+  Search,
 } from 'lucide-react';
-import { DailyAttendanceRecord, Employee } from '../../types/employees';
+import { DailyAttendanceRecord, Employee, DEPARTMENTS } from '../../types/employees';
 import {
-  fetchAttendanceRecords,
+  exportAllAttendanceRecords,
   fetchAttendanceAlertSettings,
+  fetchAttendancePercentageReport,
+  AttendancePercentageRecord,
+  PercentageCalculationMode,
 } from '../../services/attendanceService';
 import { fetchEmployees } from '../../services/employeeService';
 import { sendB2BEmail } from '../../services/leadService';
@@ -30,6 +35,12 @@ import {
   downloadAttendanceExcel,
   getAttendanceExcelBase64,
   generateAttendancePdf,
+  downloadAttendancePercentageExcel,
+  getAttendancePercentageExcelBase64,
+  generateAttendancePercentagePdf,
+  getPercentageByMode,
+  getPercentageModeLabel,
+  getPercentageModeFormula,
   ReportMetadata,
   ReportSummaryStats,
   COMPANY_DETAILS,
@@ -42,7 +53,8 @@ interface AttendanceReportModalProps {
   employees?: Employee[];
 }
 
-type DatePreset = 'today' | 'month' | 'custom';
+type DatePreset = 'today' | 'month' | 'custom' | 'joiningToDate';
+type ReportViewMode = 'logs' | 'percentage';
 
 // Helper to format Date to YYYY-MM-DD
 function formatDateToYYYYMMDD(d: Date): string {
@@ -84,6 +96,7 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
     return formatDateToYYYYMMDD(d);
   }, []);
 
+  const [reportView, setReportView] = useState<ReportViewMode>('logs');
   const [datePreset, setDatePreset] = useState<DatePreset>('today');
   const [startDate, setStartDate] = useState<string>(todayStr);
   const [endDate, setEndDate] = useState<string>(todayStr);
@@ -91,11 +104,16 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
   // Filters
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [accountStatusFilter, setAccountStatusFilter] = useState<string>('Active'); // Default: Active only
+  const [percentageMode, setPercentageMode] = useState<PercentageCalculationMode>('PRESENT_PLUS_LEAVE');
+  const [pctDeptFilter, setPctDeptFilter] = useState<string>('All');
+  const [pctSearch, setPctSearch] = useState<string>('');
 
   // Data state
   const [rawRecords, setRawRecords] = useState<DailyAttendanceRecord[]>([]);
+  const [percentageRows, setPercentageRows] = useState<AttendancePercentageRecord[]>([]);
   const [internalEmployees, setInternalEmployees] = useState<Employee[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [reportError, setReportError] = useState<string | null>(null);
 
   // Email panel states
   const [showEmailSection, setShowEmailSection] = useState<boolean>(false);
@@ -121,21 +139,31 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
     }
   }, [datePreset, todayStr, monthStartStr]);
 
-  // Load employee roster for account status mapping
+  // Load employee roster for account status mapping (including deactivated/deleted records so status filter is exact)
   useEffect(() => {
     if (!isOpen) return;
 
-    if (propEmployees && propEmployees.length > 0) {
-      setInternalEmployees(propEmployees);
-    } else {
-      fetchEmployees({ size: 200 })
-        .then((res) => {
-          setInternalEmployees(res.content || []);
-        })
-        .catch((err) => {
-          console.debug('[ReportModal] Could not fetch employee roster for status map:', err);
-        });
-    }
+    fetchEmployees({ size: 1000, status: 'all_including_deleted' })
+      .then((res) => {
+        if (res.content && res.content.length > 0) {
+          setInternalEmployees(res.content);
+          return null;
+        }
+        return fetchEmployees({ size: 1000, status: 'all' });
+      })
+      .then((fallbackRes) => {
+        if (fallbackRes && fallbackRes.content && fallbackRes.content.length > 0) {
+          setInternalEmployees(fallbackRes.content);
+        } else if (propEmployees && propEmployees.length > 0) {
+          setInternalEmployees(propEmployees);
+        }
+      })
+      .catch((err) => {
+        console.debug('[ReportModal] Could not fetch employee roster for status map:', err);
+        if (propEmployees && propEmployees.length > 0) {
+          setInternalEmployees(propEmployees);
+        }
+      });
   }, [isOpen, propEmployees]);
 
   // Build employee status lookup map
@@ -178,23 +206,36 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
       });
   }, [isOpen]);
 
-  // Load records whenever dates or attendance status filters change
+  // Load records (ALL matching records without 200 cap) OR Percentage Report whenever filters change
   const loadReportData = async () => {
     setIsLoading(true);
+    setReportError(null);
     try {
-      const params: Record<string, any> = {
-        size: 200,
-        page: 0,
-      };
+      if (reportView === 'percentage' || datePreset === 'joiningToDate') {
+        const pctData = await fetchAttendancePercentageReport({
+          startDate: datePreset === 'joiningToDate' ? undefined : startDate,
+          endDate: datePreset === 'joiningToDate' ? todayStr : endDate,
+          joiningToDate: datePreset === 'joiningToDate',
+          accountStatus: accountStatusFilter,
+          department: pctDeptFilter !== 'All' ? pctDeptFilter : undefined,
+        });
+        setPercentageRows(pctData);
+        if (reportView === 'logs' && datePreset === 'joiningToDate') {
+          setReportView('percentage');
+        }
+        return;
+      }
+
+      const params: Record<string, any> = {};
 
       if (datePreset === 'today') {
         params.datePreset = 'Today';
       } else if (datePreset === 'month') {
-        params.datePreset = 'Month';
+        params.datePreset = 'This Month';
         params.startDate = startDate;
         params.endDate = endDate;
       } else {
-        params.datePreset = 'Custom';
+        params.datePreset = 'Custom Range';
         params.startDate = startDate;
         params.endDate = endDate;
       }
@@ -203,8 +244,7 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
         params.status = statusFilter;
       }
 
-      const res = await fetchAttendanceRecords(params);
-      const fetchedContent = res.content || [];
+      const fetchedContent = await exportAllAttendanceRecords(params);
 
       // If backend returns empty in mock / dev, fallback to filtered initialRecords if available
       if (fetchedContent.length === 0 && initialRecords && initialRecords.length > 0) {
@@ -217,9 +257,11 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
         setRawRecords(fetchedContent);
       }
     } catch (err: any) {
-      console.warn('[ReportModal] Error fetching attendance records:', err);
-      // Fallback to initialRecords
-      if (initialRecords && initialRecords.length > 0) {
+      console.warn('[ReportModal] Error fetching report data:', err);
+      setReportError(err?.message || 'Failed to load attendance report data from server.');
+      if (reportView === 'percentage') {
+        setPercentageRows([]);
+      } else if (initialRecords && initialRecords.length > 0) {
         let filtered = [...initialRecords];
         if (statusFilter && statusFilter !== 'All') {
           filtered = filtered.filter((r) => r.status === statusFilter);
@@ -235,15 +277,15 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
     if (isOpen) {
       loadReportData();
     }
-  }, [isOpen, datePreset, startDate, endDate, statusFilter]);
+  }, [isOpen, reportView, datePreset, startDate, endDate, statusFilter, accountStatusFilter, pctDeptFilter]);
 
   // Filter raw records by Staff Account Status (Active by default, Inactive, Suspended, All)
   const records: DailyAttendanceRecord[] = useMemo(() => {
     const list = rawRecords.map((r) => {
       const empStatus =
+        r.employeeStatus ||
         employeeStatusMap.get(String(r.employeeId)) ||
         employeeStatusMap.get(r.employeeCode) ||
-        r.employeeStatus ||
         'Active';
       return { ...r, employeeStatus: empStatus };
     });
@@ -255,6 +297,9 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
     return list.filter((r) => {
       const st = (r.employeeStatus || 'Active').toLowerCase();
       const target = accountStatusFilter.toLowerCase();
+      if (target === 'active') {
+        return st === 'active' || st === 'on leave' || st === 'leave';
+      }
       if (target === 'inactive') {
         return st === 'inactive' || st === 'deactivated';
       }
@@ -262,7 +307,37 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
     });
   }, [rawRecords, employeeStatusMap, accountStatusFilter]);
 
-  // Compute live summary statistics
+  const filteredPercentageRows: AttendancePercentageRecord[] = useMemo(() => {
+    const q = pctSearch.trim().toLowerCase();
+    if (!q) return percentageRows;
+    return percentageRows.filter(
+      (r) =>
+        (r.employeeName || '').toLowerCase().includes(q) ||
+        (r.employeeCode || '').toLowerCase().includes(q) ||
+        (r.department || '').toLowerCase().includes(q) ||
+        (r.role || '').toLowerCase().includes(q)
+    );
+  }, [percentageRows, pctSearch]);
+
+  const percentageSummary = useMemo(() => {
+    const count = filteredPercentageRows.length;
+    const avgPct =
+      count > 0
+        ? Math.round(
+            (filteredPercentageRows.reduce((s, r) => s + getPercentageByMode(r, percentageMode), 0) / count) * 10
+          ) / 10
+        : 0;
+    const workingDays = filteredPercentageRows.reduce((s, r) => s + r.workingDays, 0);
+    const presentDays = filteredPercentageRows.reduce((s, r) => s + r.presentDays, 0);
+    const halfDayDays = filteredPercentageRows.reduce((s, r) => s + r.halfDayDays, 0);
+    const leaveDays = filteredPercentageRows.reduce((s, r) => s + r.leaveDays, 0);
+    const lateDays = filteredPercentageRows.reduce((s, r) => s + r.lateDays, 0);
+    const absentDays = filteredPercentageRows.reduce((s, r) => s + r.absentDays, 0);
+    const holidayDays = filteredPercentageRows.reduce((s, r) => s + r.holidayDays, 0);
+    return { count, avgPct, workingDays, presentDays, halfDayDays, leaveDays, lateDays, absentDays, holidayDays };
+  }, [filteredPercentageRows, percentageMode]);
+
+  // Compute live summary statistics (holidays excluded from attendance rate denominator)
   const summaryStats: ReportSummaryStats = useMemo(() => {
     const total = records.length;
     let present = 0;
@@ -270,6 +345,7 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
     let halfDay = 0;
     let absent = 0;
     let onLeave = 0;
+    let holiday = 0;
 
     records.forEach((r) => {
       const st = r.status || 'Present';
@@ -278,10 +354,18 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
       else if (st === 'Half Day') halfDay++;
       else if (st === 'Absent') absent++;
       else if (st === 'Leave') onLeave++;
+      else if (st === 'Holiday') holiday++;
     });
 
-    const activeCount = present + late + halfDay;
-    const rate = total > 0 ? Math.round((activeCount / total) * 100) : 0;
+    const workingCount = Math.max(0, total - holiday);
+    const effectivePresent = present + 0.5 * halfDay;
+    const numerator =
+      percentageMode === 'PRESENT_ONLY'
+        ? effectivePresent
+        : percentageMode === 'PRESENT_PLUS_LEAVE'
+          ? effectivePresent + onLeave
+          : effectivePresent + onLeave + late;
+    const rate = workingCount > 0 ? Math.round((numerator / workingCount) * 1000) / 10 : (holiday > 0 ? 100 : 0);
 
     return {
       total,
@@ -290,12 +374,16 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
       halfDay,
       absent,
       onLeave,
+      holiday,
       attendanceRate: rate,
     };
-  }, [records]);
+  }, [records, percentageMode]);
 
   // Formatted date label for reports & subjects
   const dateRangeLabel = useMemo(() => {
+    if (datePreset === 'joiningToDate') {
+      return `Joining Date to Current Date (${formatDateDisplay(todayStr)})`;
+    }
     if (datePreset === 'today') {
       return `Today (${formatDateDisplay(todayStr)})`;
     }
@@ -310,10 +398,16 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
 
   // Dynamic Subject update
   useEffect(() => {
-    setEmailSubject(
-      `[Attendance Report] TechnoKraft Services LLP — ${dateRangeLabel} (${records.length} Records)`
-    );
-  }, [dateRangeLabel, records.length]);
+    if (reportView === 'percentage') {
+      setEmailSubject(
+        `[Attendance Percentage Report] TechnoKraft Services LLP — ${dateRangeLabel} (${getPercentageModeLabel(percentageMode)})`
+      );
+    } else {
+      setEmailSubject(
+        `[Attendance Report] TechnoKraft Services LLP — ${dateRangeLabel} (${records.length} Records)`
+      );
+    }
+  }, [dateRangeLabel, records.length, reportView, percentageMode]);
 
   if (!isOpen) return null;
 
@@ -369,10 +463,12 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
   // Build Metadata Object
   const reportMetadata: ReportMetadata = {
     dateRangeLabel,
-    startDate,
-    endDate,
+    startDate: datePreset === 'joiningToDate' ? 'joining' : startDate,
+    endDate: datePreset === 'joiningToDate' ? todayStr : endDate,
     statusFilter,
     accountStatusFilter,
+    departmentFilter: pctDeptFilter,
+    percentageMode,
     generatedBy: authUser?.name || 'CRM Administrator',
     generatedAt: new Date().toLocaleString('en-IN', {
       day: '2-digit',
@@ -384,18 +480,28 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
     }),
   };
 
+  const activeExportCount = reportView === 'percentage' ? filteredPercentageRows.length : records.length;
+
   // Actions
   const handleExportExcel = () => {
-    if (records.length === 0) {
-      toast.warning('No attendance records available for the selected filters to export.');
+    if (activeExportCount === 0) {
+      toast.warning('No attendance data available for the selected filters to export.');
       return;
     }
     try {
-      downloadAttendanceExcel(records, reportMetadata);
-      toast.success(
-        `Successfully generated and downloaded Excel attendance report (${records.length} records).`,
-        'Excel Export Complete'
-      );
+      if (reportView === 'percentage') {
+        downloadAttendancePercentageExcel(filteredPercentageRows, percentageMode, reportMetadata);
+        toast.success(
+          `Successfully exported Excel Attendance Percentage report (${filteredPercentageRows.length} employees).`,
+          'Excel Export Complete'
+        );
+      } else {
+        downloadAttendanceExcel(records, reportMetadata);
+        toast.success(
+          `Successfully generated and downloaded Excel attendance report (${records.length} records).`,
+          'Excel Export Complete'
+        );
+      }
     } catch (err: any) {
       console.error('[ReportModal] Excel export error:', err);
       toast.error('Failed to export Excel report. Please try again.', 'Export Error');
@@ -403,16 +509,24 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
   };
 
   const handleExportPdf = () => {
-    if (records.length === 0) {
-      toast.warning('No attendance records available for the selected filters to export.');
+    if (activeExportCount === 0) {
+      toast.warning('No attendance data available for the selected filters to export.');
       return;
     }
     try {
-      generateAttendancePdf(records, summaryStats, reportMetadata);
-      toast.success(
-        `Successfully generated and downloaded PDF attendance report (${records.length} records).`,
-        'PDF Export Complete'
-      );
+      if (reportView === 'percentage') {
+        generateAttendancePercentagePdf(filteredPercentageRows, percentageMode, reportMetadata);
+        toast.success(
+          `Successfully exported PDF Attendance Percentage report (${filteredPercentageRows.length} employees).`,
+          'PDF Export Complete'
+        );
+      } else {
+        generateAttendancePdf(records, summaryStats, reportMetadata);
+        toast.success(
+          `Successfully generated and downloaded PDF attendance report (${records.length} records).`,
+          'PDF Export Complete'
+        );
+      }
     } catch (err: any) {
       console.error('[ReportModal] PDF export error:', err);
       toast.error('Failed to export PDF report. Please try again.', 'Export Error');
@@ -424,15 +538,76 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
       toast.warning('Please add at least one recipient email address to send the report.', 'Recipient Required');
       return;
     }
-    if (records.length === 0) {
+    if (activeExportCount === 0) {
       toast.warning('There are no attendance records to attach for the selected filters.', 'No Records');
       return;
     }
 
     setIsSendingEmail(true);
     try {
-      const excelBase64 = getAttendanceExcelBase64(records, reportMetadata);
-      const cleanFileName = `attendance_report_${startDate === endDate ? startDate : `${startDate}_to_${endDate}`}.xlsx`;
+      const isPct = reportView === 'percentage';
+      const excelBase64 = isPct
+        ? getAttendancePercentageExcelBase64(filteredPercentageRows, percentageMode, reportMetadata)
+        : getAttendanceExcelBase64(records, reportMetadata);
+      const tag = datePreset === 'joiningToDate' ? `joining_to_${todayStr}` : (startDate === endDate ? startDate : `${startDate}_to_${endDate}`);
+      const cleanFileName = isPct ? `attendance_percentage_report_${tag}.xlsx` : `attendance_report_${tag}.xlsx`;
+      const modeLabel = getPercentageModeLabel(percentageMode);
+
+      const summaryRowsHtml = isPct
+        ? `
+                <tr style="background: #fafafa;">
+                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; font-weight: 600;">Employees Evaluated</td>
+                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; text-align: right; font-weight: 700;">${percentageSummary.count}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; color: #5B4DB7; font-weight: 600;">Calculation Filter Mode</td>
+                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; text-align: right; font-weight: 700; color: #5B4DB7;">${modeLabel}</td>
+                </tr>
+                <tr style="background: #fafafa;">
+                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; color: #059669; font-weight: 600;">Average Attendance %</td>
+                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; text-align: right; font-weight: 700; color: #059669;">${percentageSummary.avgPct}%</td>
+                </tr>
+                <tr>
+                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9;">Total Working Days / Holidays Excl.</td>
+                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; text-align: right; font-weight: 700;">${percentageSummary.workingDays} / ${percentageSummary.holidayDays}</td>
+                </tr>`
+        : `
+                <tr>
+                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9;">Attendance Status Filter</td>
+                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; text-align: right; font-weight: 700;">${statusFilter}</td>
+                </tr>
+                <tr style="background: #fafafa;">
+                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; font-weight: 600;">Total Records</td>
+                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; text-align: right; font-weight: 700;">${summaryStats.total}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; color: #059669;">Present</td>
+                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; text-align: right; font-weight: 700; color: #059669;">${summaryStats.present}</td>
+                </tr>
+                <tr style="background: #fafafa;">
+                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; color: #d97706;">Late Arrivals</td>
+                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; text-align: right; font-weight: 700; color: #d97706;">${summaryStats.late}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; color: #4f46e5;">Half Day</td>
+                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; text-align: right; font-weight: 700; color: #4f46e5;">${summaryStats.halfDay}</td>
+                </tr>
+                <tr style="background: #fafafa;">
+                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; color: #dc2626;">Absent</td>
+                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; text-align: right; font-weight: 700; color: #dc2626;">${summaryStats.absent}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; color: #7c3aed;">On Leave</td>
+                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; text-align: right; font-weight: 700; color: #7c3aed;">${summaryStats.onLeave}</td>
+                </tr>
+                <tr style="background: #fafafa;">
+                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; color: #0f766e;">Holiday / Weekly Off</td>
+                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; text-align: right; font-weight: 700; color: #0f766e;">${summaryStats.holiday ?? 0}</td>
+                </tr>
+                <tr>
+                  <td style="padding: 10px 14px; font-weight: 600; color: #334155;">Attendance Rate (${modeLabel})</td>
+                  <td style="padding: 10px 14px; text-align: right; font-weight: 700; color: #5B4DB7;">${summaryStats.attendanceRate}%</td>
+                </tr>`;
 
       // Build structured HTML summary body
       const htmlBody = `
@@ -445,7 +620,7 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
           <div style="padding: 24px;">
             <p style="font-size: 14px; line-height: 1.6; margin-top: 0;">Dear Management & HR Team,</p>
             <p style="font-size: 14px; line-height: 1.6;">
-              Please find attached the official attendance report for <strong>${dateRangeLabel}</strong>.
+              Please find attached the official attendance ${isPct ? 'percentage' : ''} report for <strong>${dateRangeLabel}</strong>.
             </p>
 
             ${emailNote
@@ -465,34 +640,7 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
                   <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9;">Staff Account Status</td>
                   <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; text-align: right; font-weight: 700; color: #5B4DB7;">${accountStatusFilter === 'Active' ? 'Active Staff (Default)' : accountStatusFilter}</td>
                 </tr>
-                <tr>
-                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9;">Attendance Status Filter</td>
-                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; text-align: right; font-weight: 700;">${statusFilter}</td>
-                </tr>
-                <tr style="background: #fafafa;">
-                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; font-weight: 600;">Total Records</td>
-                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; text-align: right; font-weight: 700;">${summaryStats.total}</td>
-                </tr>
-                <tr>
-                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; color: #059669;">✔ Present</td>
-                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; text-align: right; font-weight: 700; color: #059669;">${summaryStats.present}</td>
-                </tr>
-                <tr style="background: #fafafa;">
-                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; color: #d97706;">⏰ Late Arrivals</td>
-                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; text-align: right; font-weight: 700; color: #d97706;">${summaryStats.late}</td>
-                </tr>
-                <tr>
-                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; color: #4f46e5;">⏳ Half Day</td>
-                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; text-align: right; font-weight: 700; color: #4f46e5;">${summaryStats.halfDay}</td>
-                </tr>
-                <tr style="background: #fafafa;">
-                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; color: #dc2626;">✖ Absent</td>
-                  <td style="padding: 10px 14px; border-bottom: 1px solid #f1f5f9; text-align: right; font-weight: 700; color: #dc2626;">${summaryStats.absent}</td>
-                </tr>
-                <tr>
-                  <td style="padding: 10px 14px; color: #7c3aed;">🌴 On Leave</td>
-                  <td style="padding: 10px 14px; text-align: right; font-weight: 700; color: #7c3aed;">${summaryStats.onLeave}</td>
-                </tr>
+                ${summaryRowsHtml}
               </table>
             </div>
 
@@ -600,10 +748,60 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+          {/* 0. Report Mode Switcher */}
+          <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/70">
+            <button
+              type="button"
+              onClick={() => {
+                setReportView('logs');
+                if (datePreset === 'joiningToDate') setDatePreset('month');
+              }}
+              className={`py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                reportView === 'logs'
+                  ? 'bg-white dark:bg-slate-900 text-[#5B4DB7] dark:text-purple-300 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>Daily Attendance Logs</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setReportView('percentage');
+                if (datePreset === 'today') setDatePreset('joiningToDate');
+              }}
+              className={`py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                reportView === 'percentage'
+                  ? 'bg-white dark:bg-slate-900 text-[#5B4DB7] dark:text-purple-300 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Percent className="w-3.5 h-3.5" />
+              <span>Attendance Percentage Report</span>
+            </button>
+          </div>
+
+          {reportError && (
+            <div role="alert" className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span className="truncate">{reportError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={loadReportData}
+                className="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-semibold shrink-0 cursor-pointer flex items-center gap-1"
+              >
+                <RefreshCw className="w-3 h-3" /> Retry
+              </button>
+            </div>
+          )}
+
           {/* 1. Date Range & Filters Box */}
           <div className="p-4 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700/60 space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                 <Calendar className="w-3.5 h-3.5 text-[#5B4DB7] dark:text-purple-400" />
                 Report Period & Date Filters
@@ -614,7 +812,7 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
             </div>
 
             {/* Date Preset Selector Tabs */}
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <button
                 type="button"
                 onClick={() => setDatePreset('today')}
@@ -646,6 +844,20 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
                   }`}
               >
                 <span>Custom Range</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setReportView('percentage');
+                  setDatePreset('joiningToDate');
+                }}
+                className={`py-2 px-3 rounded-lg text-xs font-semibold border transition-all cursor-pointer flex items-center justify-center gap-1.5 ${datePreset === 'joiningToDate'
+                  ? 'bg-[#5B4DB7] text-white border-[#5B4DB7] shadow-xs'
+                  : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-purple-300'
+                  }`}
+              >
+                <span>Joining Date → Today</span>
               </button>
             </div>
 
@@ -726,115 +938,285 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
               </div>
             </div>
 
-            {/* Attendance Status Filter Selector */}
+            {/* Attendance Percentage Calculation Filter (3 Modes) */}
             <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700/40">
-              <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
-                <Filter className="w-3 h-3 text-[#5B4DB7] dark:text-purple-400" />
-                Attendance Status Filter
-              </label>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                  <Percent className="w-3 h-3 text-[#5B4DB7] dark:text-purple-400" />
+                  Percentage Calculation Filter
+                </label>
+                <span className="text-[10px] font-mono text-slate-400">
+                  {getPercentageModeFormula(percentageMode)}
+                </span>
+              </div>
               <div className="flex flex-wrap gap-1.5">
-                {[
-                  { id: 'All', label: 'All Statuses' },
-                  { id: 'Present', label: 'Present' },
-                  { id: 'Late', label: 'Late' },
-                  { id: 'Half Day', label: 'Half Day' },
-                  { id: 'Absent', label: 'Absent' },
-                  { id: 'Leave', label: 'On Leave' },
-                ].map((item) => {
-                  const isSelected = statusFilter === item.id;
+                {([
+                  { id: 'PRESENT_ONLY', label: 'Present Only' },
+                  { id: 'PRESENT_PLUS_LEAVE', label: 'Present + Leave' },
+                  { id: 'PRESENT_PLUS_LEAVE_PLUS_LATE', label: 'Present + Leave + Late' },
+                ] as { id: PercentageCalculationMode; label: string }[]).map((m) => {
+                  const active = percentageMode === m.id;
                   return (
                     <button
-                      key={item.id}
+                      key={m.id}
                       type="button"
-                      onClick={() => setStatusFilter(item.id)}
-                      className={`px-3 py-1 text-xs rounded-lg font-medium transition-all cursor-pointer ${isSelected
-                        ? 'bg-purple-100 dark:bg-purple-900/50 text-[#5B4DB7] dark:text-purple-300 border border-purple-300 dark:border-purple-600 font-bold'
-                        : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
-                        }`}
+                      onClick={() => setPercentageMode(m.id)}
+                      className={`px-3 py-1 text-xs rounded-lg font-medium transition-all cursor-pointer ${
+                        active
+                          ? 'bg-emerald-600 text-white border border-emerald-600 font-bold shadow-xs'
+                          : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                      }`}
                     >
-                      {item.label}
+                      {m.label}
                     </button>
                   );
                 })}
               </div>
             </div>
+
+            {/* Attendance Status Filter (Daily Logs) OR Department & Search (Percentage Report) */}
+            {reportView === 'logs' ? (
+              <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700/40">
+                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
+                  <Filter className="w-3 h-3 text-[#5B4DB7] dark:text-purple-400" />
+                  Attendance Status Filter
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { id: 'All', label: 'All Statuses' },
+                    { id: 'Present', label: 'Present' },
+                    { id: 'Late', label: 'Late' },
+                    { id: 'Half Day', label: 'Half Day' },
+                    { id: 'Absent', label: 'Absent' },
+                    { id: 'Leave', label: 'On Leave' },
+                    { id: 'Holiday', label: 'Holiday' },
+                  ].map((item) => {
+                    const isSelected = statusFilter === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setStatusFilter(item.id)}
+                        className={`px-3 py-1 text-xs rounded-lg font-medium transition-all cursor-pointer ${isSelected
+                          ? 'bg-purple-100 dark:bg-purple-900/50 text-[#5B4DB7] dark:text-purple-300 border border-purple-300 dark:border-purple-600 font-bold'
+                          : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                          }`}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700/40 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={pctSearch}
+                    onChange={(e) => setPctSearch(e.target.value)}
+                    placeholder="Search employee name or code..."
+                    className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
+                  />
+                </div>
+                <select
+                  value={pctDeptFilter}
+                  onChange={(e) => setPctDeptFilter(e.target.value)}
+                  className="px-3 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
+                >
+                  <option value="All">All Departments</option>
+                  {DEPARTMENTS.map((d) => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
-          {/* 2. Live Telemetry Preview Cards */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300">
-              <span>Telemetry Breakdown</span>
-              {isLoading ? (
-                <span className="flex items-center gap-1 text-[#5B4DB7] dark:text-purple-400">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" /> Fetching records...
-                </span>
-              ) : (
-                <span className="font-mono text-slate-500">
-                  Showing {records.length} records matching filters
-                </span>
-              )}
+          {/* 2. Live Telemetry / Percentage Preview */}
+          {reportView === 'logs' ? (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300">
+                <span>Telemetry Breakdown</span>
+                {isLoading ? (
+                  <span className="flex items-center gap-1 text-[#5B4DB7] dark:text-purple-400">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" /> Fetching all matching records...
+                  </span>
+                ) : (
+                  <span className="font-mono text-slate-500">
+                    Showing {records.length} records matching filters
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                <div className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex flex-col">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Total
+                  </span>
+                  <span className="text-lg font-bold text-slate-900 dark:text-white mt-1">
+                    {summaryStats.total}
+                  </span>
+                  <span className="text-[10px] text-slate-400">
+                    {summaryStats.attendanceRate}% rate
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 flex flex-col">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                    Present
+                  </span>
+                  <span className="text-lg font-bold text-emerald-700 dark:text-emerald-300 mt-1">
+                    {summaryStats.present}
+                  </span>
+                  <span className="text-[10px] text-emerald-600/80 dark:text-emerald-400">
+                    {(() => {
+                      const working = Math.max(0, summaryStats.total - (summaryStats.holiday ?? 0));
+                      return working > 0 ? Math.round((summaryStats.present / working) * 100) : 0;
+                    })()}%
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 flex flex-col">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                    Late
+                  </span>
+                  <span className="text-lg font-bold text-amber-700 dark:text-amber-300 mt-1">
+                    {summaryStats.late}
+                  </span>
+                  <span className="text-[10px] text-amber-600/80 dark:text-amber-400">
+                    {(() => {
+                      const working = Math.max(0, summaryStats.total - (summaryStats.holiday ?? 0));
+                      return working > 0 ? Math.round((summaryStats.late / working) * 100) : 0;
+                    })()}%
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/50 flex flex-col">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                    Half Day
+                  </span>
+                  <span className="text-lg font-bold text-indigo-700 dark:text-indigo-300 mt-1">
+                    {summaryStats.halfDay}
+                  </span>
+                  <span className="text-[10px] text-indigo-600/80 dark:text-indigo-400">
+                    {(() => {
+                      const working = Math.max(0, summaryStats.total - (summaryStats.holiday ?? 0));
+                      return working > 0 ? Math.round((summaryStats.halfDay / working) * 100) : 0;
+                    })()}%
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 flex flex-col">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300">
+                    Absent
+                  </span>
+                  <span className="text-lg font-bold text-rose-700 dark:text-rose-300 mt-1">
+                    {summaryStats.absent}
+                  </span>
+                  <span className="text-[10px] text-rose-600/80 dark:text-rose-400">
+                    {(() => {
+                      const working = Math.max(0, summaryStats.total - (summaryStats.holiday ?? 0));
+                      return working > 0 ? Math.round((summaryStats.absent / working) * 100) : 0;
+                    })()}%
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800/50 flex flex-col">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-teal-700 dark:text-teal-300">
+                    Holiday
+                  </span>
+                  <span className="text-lg font-bold text-teal-700 dark:text-teal-300 mt-1">
+                    {summaryStats.holiday ?? 0}
+                  </span>
+                  <span className="text-[10px] text-teal-600/80 dark:text-teal-400">
+                    Excl. from rate
+                  </span>
+                </div>
+              </div>
             </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-              <div className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex flex-col">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Total
-                </span>
-                <span className="text-lg font-bold text-slate-900 dark:text-white mt-1">
-                  {summaryStats.total}
-                </span>
-                <span className="text-[10px] text-slate-400">Records</span>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                <span>Employee Attendance Percentage Breakdown ({getPercentageModeLabel(percentageMode)})</span>
+                {isLoading ? (
+                  <span className="flex items-center gap-1 text-[#5B4DB7] dark:text-purple-400">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" /> Calculating percentages...
+                  </span>
+                ) : (
+                  <span className="font-mono text-slate-500">
+                    {filteredPercentageRows.length} Employee(s) • Avg {percentageSummary.avgPct}%
+                  </span>
+                )}
               </div>
 
-              <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 flex flex-col">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                  Present
-                </span>
-                <span className="text-lg font-bold text-emerald-700 dark:text-emerald-300 mt-1">
-                  {summaryStats.present}
-                </span>
-                <span className="text-[10px] text-emerald-600/80 dark:text-emerald-400">
-                  {summaryStats.total > 0 ? Math.round((summaryStats.present / summaryStats.total) * 100) : 0}%
-                </span>
-              </div>
-
-              <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 flex flex-col">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
-                  Late
-                </span>
-                <span className="text-lg font-bold text-amber-700 dark:text-amber-300 mt-1">
-                  {summaryStats.late}
-                </span>
-                <span className="text-[10px] text-amber-600/80 dark:text-amber-400">
-                  {summaryStats.total > 0 ? Math.round((summaryStats.late / summaryStats.total) * 100) : 0}%
-                </span>
-              </div>
-
-              <div className="p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/50 flex flex-col">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-                  Half Day
-                </span>
-                <span className="text-lg font-bold text-indigo-700 dark:text-indigo-300 mt-1">
-                  {summaryStats.halfDay}
-                </span>
-                <span className="text-[10px] text-indigo-600/80 dark:text-indigo-400">
-                  {summaryStats.total > 0 ? Math.round((summaryStats.halfDay / summaryStats.total) * 100) : 0}%
-                </span>
-              </div>
-
-              <div className="p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 flex flex-col col-span-2 sm:col-span-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-300">
-                  Absent
-                </span>
-                <span className="text-lg font-bold text-rose-700 dark:text-rose-300 mt-1">
-                  {summaryStats.absent}
-                </span>
-                <span className="text-[10px] text-rose-600/80 dark:text-rose-400">
-                  {summaryStats.total > 0 ? Math.round((summaryStats.absent / summaryStats.total) * 100) : 0}%
-                </span>
+              <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden bg-white dark:bg-slate-900">
+                <div className="max-h-60 overflow-auto">
+                  <table className="w-full text-left text-[11px]">
+                    <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold uppercase sticky top-0 z-10">
+                      <tr>
+                        <th className="py-2 px-3">Employee</th>
+                        <th className="py-2 px-2">Joined</th>
+                        <th className="py-2 px-2 text-center">Work Days</th>
+                        <th className="py-2 px-2 text-center text-emerald-700 dark:text-emerald-400">Present</th>
+                        <th className="py-2 px-2 text-center text-indigo-700 dark:text-indigo-400">Half</th>
+                        <th className="py-2 px-2 text-center text-purple-700 dark:text-purple-400">Leave</th>
+                        <th className="py-2 px-2 text-center text-amber-700 dark:text-amber-400">Late</th>
+                        <th className="py-2 px-2 text-center text-rose-700 dark:text-rose-400">Absent</th>
+                        <th className="py-2 px-2 text-center text-teal-700 dark:text-teal-400">Holiday</th>
+                        <th className="py-2 px-3 text-right">Attendance %</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {filteredPercentageRows.length === 0 ? (
+                        <tr>
+                          <td colSpan={10} className="py-8 text-center text-slate-400">
+                            {isLoading ? 'Loading percentage breakdown...' : 'No employees match the active filters.'}
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredPercentageRows.map((row) => {
+                          const pct = getPercentageByMode(row, percentageMode);
+                          const badgeCls =
+                            pct >= 85
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
+                              : pct >= 65
+                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+                                : 'bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300';
+                          return (
+                            <tr key={row.employeeId} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                              <td className="py-2 px-3">
+                                <div className="font-bold text-slate-900 dark:text-white">{row.employeeName}</div>
+                                <div className="text-[10px] text-slate-400 font-mono">
+                                  {row.employeeCode} • {row.department}
+                                </div>
+                              </td>
+                              <td className="py-2 px-2 font-mono text-slate-500 whitespace-nowrap">
+                                {row.joiningDate || '—'}
+                              </td>
+                              <td className="py-2 px-2 text-center font-mono font-bold">{row.workingDays}</td>
+                              <td className="py-2 px-2 text-center font-mono text-emerald-700 dark:text-emerald-400">{row.presentDays}</td>
+                              <td className="py-2 px-2 text-center font-mono text-indigo-700 dark:text-indigo-400">{row.halfDayDays}</td>
+                              <td className="py-2 px-2 text-center font-mono text-purple-700 dark:text-purple-400">{row.leaveDays}</td>
+                              <td className="py-2 px-2 text-center font-mono text-amber-700 dark:text-amber-400">{row.lateDays}</td>
+                              <td className="py-2 px-2 text-center font-mono text-rose-700 dark:text-rose-400">{row.absentDays}</td>
+                              <td className="py-2 px-2 text-center font-mono text-teal-700 dark:text-teal-400">{row.holidayDays}</td>
+                              <td className="py-2 px-3 text-right">
+                                <span className={`inline-block px-2 py-0.5 rounded-full font-mono font-bold ${badgeCls}`}>
+                                  {pct.toFixed(1)}%
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
-          </div>
+          )}
 
           {/* 3. Export & Email Action Toolbar */}
           <div className="p-4 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 shadow-xs space-y-3">
@@ -848,7 +1230,7 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
               <button
                 type="button"
                 onClick={handleExportExcel}
-                disabled={isLoading || records.length === 0}
+                disabled={isLoading || activeExportCount === 0}
                 className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-xs transition-all cursor-pointer"
                 title="Download formatted .xlsx Excel report"
               >
@@ -860,7 +1242,7 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
               <button
                 type="button"
                 onClick={handleExportPdf}
-                disabled={isLoading || records.length === 0}
+                disabled={isLoading || activeExportCount === 0}
                 className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-xs transition-all cursor-pointer"
                 title="Download formatted .pdf report with corporate branding"
               >
@@ -907,7 +1289,7 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
                 <div className="flex items-center gap-2">
                   <input
                     type="email"
-                    placeholder="Enter email (e.g. manager@technokraftservices.com)"
+                    placeholder="Enter recipient email address"
                     value={recipientInput}
                     onChange={(e) => setRecipientInput(e.target.value)}
                     onKeyDown={(e) => {
@@ -1037,7 +1419,7 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
                 <button
                   type="button"
                   onClick={handleSendEmailReport}
-                  disabled={isSendingEmail || recipients.length === 0 || records.length === 0}
+                  disabled={isSendingEmail || recipients.length === 0 || activeExportCount === 0}
                   className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#5B4DB7] to-[#7963E0] hover:from-[#4D3FA3] hover:to-[#6852D6] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-xs transition-all cursor-pointer"
                 >
                   {isSendingEmail ? (

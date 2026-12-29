@@ -22,6 +22,8 @@ export interface EmployeeQueryParams {
   crmAccess?: string;
   employmentType?: string;
   manager?: string;
+  studentType?: string;
+  collegeId?: number;
   page?: number;
   size?: number;
   sortBy?: string;
@@ -42,7 +44,9 @@ export interface EmployeeSummaryData {
   active: number;
   presentToday: number;
   currentlyWorking: number;
+  onLeave?: number;
   inactive: number;
+  suspended?: number;
   departmentCounts?: Record<string, number>;
   roleCounts?: Record<string, number>;
   isBackendConnected: boolean;
@@ -134,6 +138,8 @@ export async function fetchEmployees(params: EmployeeQueryParams = {}): Promise<
   if (params.crmAccess && params.crmAccess !== 'all') query.append('crmAccess', params.crmAccess);
   if (params.employmentType && params.employmentType !== 'all') query.append('employmentType', params.employmentType);
   if (params.manager && params.manager !== 'all') query.append('manager', params.manager);
+  if (params.studentType && params.studentType !== 'all') query.append('studentType', params.studentType);
+  if (params.collegeId) query.append('collegeId', String(params.collegeId));
   query.append('page', String(params.page ?? 0));
   query.append('size', String(params.size ?? 25));
   if (params.sortBy) query.append('sortBy', params.sortBy);
@@ -192,7 +198,9 @@ export async function fetchEmployeeSummary(): Promise<EmployeeSummaryData> {
       active: data.active || 0,
       presentToday: data.presentToday || 0,
       currentlyWorking: data.currentlyWorking || 0,
+      onLeave: data.onLeave || 0,
       inactive: data.inactive || 0,
+      suspended: data.suspended || 0,
       departmentCounts: data.departmentCounts || {},
       roleCounts: data.roleCounts || {},
       isBackendConnected: true,
@@ -204,7 +212,9 @@ export async function fetchEmployeeSummary(): Promise<EmployeeSummaryData> {
       active: 0,
       presentToday: 0,
       currentlyWorking: 0,
+      onLeave: 0,
       inactive: 0,
+      suspended: 0,
       departmentCounts: {},
       roleCounts: {},
       isBackendConnected: false,

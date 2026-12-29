@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Employee,
   AttendanceFiltersState,
@@ -11,6 +11,7 @@ import {
   fetchAttendanceRecords,
   fetchAttendanceSummary,
   fetchAttendanceAlertSettings,
+  exportAllAttendanceRecords,
   AttendanceSummaryData,
 } from '../../services/attendanceService';
 import { AttendanceSummaryCards } from '../../components/attendance/AttendanceSummaryCards';
@@ -24,6 +25,7 @@ import { AttendanceReportModal } from '../../components/attendance/AttendanceRep
 import { useToast } from '../../context/ToastContext';
 import {
   BellRing,
+  CalendarDays,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
@@ -190,6 +192,16 @@ export const AttendancePage: React.FC = () => {
     return () => clearInterval(timer);
   }, [loadAttendanceData]);
 
+  // Refresh when Company Calendar holidays or weekly off rules change
+  useEffect(() => {
+    const handleCalendarUpdated = () => {
+      loadEmployeesRoster();
+      loadAttendanceData(false);
+    };
+    window.addEventListener('crm-calendar-updated', handleCalendarUpdated);
+    return () => window.removeEventListener('crm-calendar-updated', handleCalendarUpdated);
+  }, [loadEmployeesRoster, loadAttendanceData]);
+
   // Auto-open modal if employeeId is present in URL params
   useEffect(() => {
     const empParam = searchParams.get('employeeId');
@@ -295,50 +307,77 @@ export const AttendancePage: React.FC = () => {
     }
   };
 
-  // Export CSV
-  const handleExport = () => {
-    const headers = [
-      'Employee Code',
-      'Employee Name',
-      'Department',
-      'Role',
-      'Date',
-      'Login Time',
-      'Logout Time',
-      'Working Hours',
-      'Break Time',
-      'Status',
-      'Current Activity',
-    ];
+  // Export CSV (all filtered & sorted records across all pages)
+  const handleExport = async () => {
+    try {
+      toast.info('Preparing complete attendance CSV export...', 'Exporting');
+      const isCustom = filters.datePreset === 'Custom Range';
+      const customStart = isCustom && filters.startDate ? filters.startDate : undefined;
+      const customEnd = isCustom && filters.endDate ? filters.endDate : undefined;
 
-    const rows = records.map((r) => [
-      r.employeeCode,
-      `"${r.employeeName}"`,
-      `"${r.department}"`,
-      `"${r.employeeRole}"`,
-      r.date,
-      r.loginTime,
-      r.logoutTime,
-      r.workingHours,
-      r.breakTime,
-      r.status,
-      `"${r.currentActivity}"`,
-    ]);
+      const allRecords = await exportAllAttendanceRecords({
+        search: filters.searchQuery || undefined,
+        department: filters.department || undefined,
+        status: filters.status || undefined,
+        employeeId: filters.employeeId || undefined,
+        datePreset: filters.datePreset || undefined,
+        startDate: customStart,
+        endDate: customEnd,
+        sortBy,
+        sortDirection,
+      });
 
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...rows.map((row) => row.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute(
-      'download',
-      `TechnoKraft_Attendance_${filters.datePreset}_Page${page + 1}_${new Date().toISOString().split('T')[0]}.csv`
-    );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast.success(`Exported ${records.length} records to CSV`, 'Export Completed');
+      const exportList = allRecords.length > 0 ? allRecords : records;
+      const csvCell = (val: unknown): string =>
+        `"${String(val ?? '—').replace(/"/g, '""')}"`;
+
+      const headers = [
+        'Employee Code',
+        'Employee Name',
+        'Department',
+        'Role',
+        'Date',
+        'Login Time',
+        'Logout Time',
+        'Working Hours',
+        'Break Time',
+        'Status',
+        'Current Activity',
+      ];
+
+      const rows = exportList.map((r) => [
+        csvCell(r.employeeCode),
+        csvCell(r.employeeName),
+        csvCell(r.department),
+        csvCell(r.employeeRole),
+        csvCell(r.date),
+        csvCell(r.loginTime),
+        csvCell(r.logoutTime),
+        csvCell(r.workingHours),
+        csvCell(r.breakTime),
+        csvCell(r.status),
+        csvCell(r.currentActivity),
+      ]);
+
+      const csvString =
+        '\uFEFF' + [headers.map(csvCell).join(','), ...rows.map((row) => row.join(','))].join('\n');
+      const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute(
+        'download',
+        `TechnoKraft_Attendance_${filters.datePreset || 'All'}_${new Date().toISOString().split('T')[0]}.csv`
+      );
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      toast.success(`Exported ${exportList.length} matching records to CSV`, 'Export Completed');
+    } catch (err: any) {
+      console.error('[AttendancePage] Full CSV export failed:', err);
+      toast.error(err?.message || 'Failed to export filtered attendance logs', 'Export Failed');
+    }
   };
 
   const startItem = totalElements === 0 ? 0 : page * pageSize + 1;
@@ -362,7 +401,16 @@ export const AttendancePage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <Link
+            to="/employees/calendar"
+            className="flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-semibold text-xs rounded-xl shadow-xs transition-colors"
+            title="Manage company holidays and weekly off rules"
+          >
+            <CalendarDays className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+            <span>Company Calendar</span>
+          </Link>
+
           <button
             type="button"
             onClick={() => setIsAlertSettingsOpen(true)}

@@ -78,7 +78,8 @@ export const EmployeeDetails: React.FC<EmployeeDetailsProps> = ({
   return (
     <div className="flex flex-col h-full bg-slate-50/50 dark:bg-slate-950/60 overflow-hidden">
       {/* Top Header Card */}
-      <div className="p-5 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shrink-0">
+      <div className="px-4 sm:px-8 py-5 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shrink-0">
+        <div className="max-w-7xl mx-auto w-full">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <div className="w-12 h-12 rounded-xl bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 font-bold text-base flex items-center justify-center shrink-0 border border-purple-200 dark:border-purple-800/60 overflow-hidden">
@@ -204,11 +205,12 @@ export const EmployeeDetails: React.FC<EmployeeDetailsProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close drawer"
+                aria-label="Close"
                 title="Close"
-                className="inline-flex items-center justify-center p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-2xs transition-colors cursor-pointer ml-1"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 shadow-2xs transition-colors cursor-pointer ml-1"
               >
-                <X className="w-4 h-4" />
+                <X className="w-3.5 h-3.5" />
+                <span>Close</span>
               </button>
             )}
           </div>
@@ -290,10 +292,12 @@ export const EmployeeDetails: React.FC<EmployeeDetailsProps> = ({
             );
           })}
         </div>
+        </div>
       </div>
 
       {/* Main Content Body */}
-      <div className="p-5 flex-1 overflow-y-auto">
+      <div className="px-4 sm:px-8 py-5 flex-1 overflow-y-auto">
+        <div className="max-w-7xl mx-auto w-full">
         {activeTab === 'overview' && (
           <EmployeeOverview
             employee={employee}
@@ -305,6 +309,7 @@ export const EmployeeDetails: React.FC<EmployeeDetailsProps> = ({
         {activeTab === 'attendance' && (
           <EmployeeAttendanceSummary employee={employee} />
         )}
+        </div>
       </div>
     </div>
   );

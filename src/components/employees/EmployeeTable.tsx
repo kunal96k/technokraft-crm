@@ -38,6 +38,7 @@ interface EmployeeTableProps {
   onViewAttendance?: (employee: Employee) => void;
   onDeactivate?: (employee: Employee) => void;
   onActivate?: (employee: Employee) => void;
+  onSuspend?: (employee: Employee) => void;
   onResetPassword?: (employee: Employee) => void;
   onDelete?: (employee: Employee) => void;
   onSelectEmployee?: (employee: Employee) => void;
@@ -59,6 +60,7 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({
   onViewAttendance,
   onDeactivate,
   onActivate,
+  onSuspend,
   onResetPassword,
   onDelete,
   onSelectEmployee,
@@ -312,7 +314,13 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({
 
                 {/* Department */}
                 <td className="py-3.5 px-3 whitespace-nowrap font-medium text-slate-800 dark:text-slate-200">
-                  {emp.department}
+                  <div>{emp.department}</div>
+                  {(emp.collegeName || emp.academicYear) && (
+                    <div className="text-[10px] font-normal text-purple-600 dark:text-purple-400 truncate max-w-[165px]">
+                      {emp.studentType === 'EXTERNAL' ? emp.collegeName : 'Internal'}
+                      {emp.academicYear ? ` • ${emp.academicYear}` : ''}
+                    </div>
+                  )}
                 </td>
 
                 {/* Role */}
@@ -499,19 +507,36 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({
                   <>
                     <div className="my-1 border-t border-slate-100 dark:border-slate-700/80" />
                     {openActionEmployee.status === 'Active' ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const emp = openActionEmployee;
-                          setOpenActionEmployee(null);
-                          setMenuPosition(null);
-                          handleDeactivate(emp);
-                        }}
-                        className="w-full flex items-center gap-2 px-3.5 py-2 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
-                      >
-                        <UserX className="w-3.5 h-3.5" />
-                        <span>Deactivate</span>
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const emp = openActionEmployee;
+                            setOpenActionEmployee(null);
+                            setMenuPosition(null);
+                            handleDeactivate(emp);
+                          }}
+                          className="w-full flex items-center gap-2 px-3.5 py-2 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                        >
+                          <UserX className="w-3.5 h-3.5" />
+                          <span>Deactivate</span>
+                        </button>
+                        {onSuspend && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const emp = openActionEmployee;
+                              setOpenActionEmployee(null);
+                              setMenuPosition(null);
+                              onSuspend(emp);
+                            }}
+                            className="w-full flex items-center gap-2 px-3.5 py-2 text-xs text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30 cursor-pointer"
+                          >
+                            <AlertTriangle className="w-3.5 h-3.5" />
+                            <span>Suspend Account</span>
+                          </button>
+                        )}
+                      </>
                     ) : (
                       <button
                         type="button"
@@ -524,7 +549,7 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({
                         className="w-full flex items-center gap-2 px-3.5 py-2 text-xs text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 cursor-pointer"
                       >
                         <UserCheck className="w-3.5 h-3.5" />
-                        <span>Activate</span>
+                        <span>Activate / Restore</span>
                       </button>
                     )}
                   </>

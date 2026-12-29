@@ -303,7 +303,7 @@ export const EmployeeListPage: React.FC = () => {
     }
   };
 
-  // Activate handler
+  // Activate / Restore handler
   const handleActivate = async (emp: Employee) => {
     try {
       await employeeService.updateEmployeeStatus(emp.id, 'Active');
@@ -315,6 +315,29 @@ export const EmployeeListPage: React.FC = () => {
     } catch (err) {
       console.error('[EmployeeListPage] Activation failed:', err);
       showToast('Failed to activate employee');
+    }
+  };
+
+  // Suspend handler
+  const handleSuspend = async (emp: Employee) => {
+    if (isSuperiorSuperAdmin(emp)) {
+      showToast('The Superior Root Super Admin account cannot be suspended.');
+      return;
+    }
+    if (isSuperAdminRecord(emp) && !isSuperiorSuperAdmin(authUser)) {
+      showToast('Super Admin accounts can only be suspended by the Superior Super Admin.');
+      return;
+    }
+    try {
+      await employeeService.updateEmployeeStatus(emp.id, 'Suspended');
+      showToast(`Suspended ${emp.name}. Record moved to Suspended tab.`);
+      if (selectedEmployee?.id === emp.id) {
+        setSelectedEmployee((prev) => (prev ? { ...prev, status: 'Suspended', workStatus: 'Logged Out' } : null));
+      }
+      await Promise.all([loadEmployees(), loadSummary()]);
+    } catch (err: any) {
+      console.error('[EmployeeListPage] Suspension failed:', err);
+      showToast(err?.message || 'Failed to suspend employee');
     }
   };
 
@@ -511,6 +534,9 @@ export const EmployeeListPage: React.FC = () => {
         >
           <span className="w-2 h-2 rounded-full bg-amber-500" />
           <span>On Leave</span>
+          <span className="px-1.5 py-0.2 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[10px]">
+            {summary?.onLeave ?? 0}
+          </span>
         </button>
 
         <button
@@ -538,6 +564,9 @@ export const EmployeeListPage: React.FC = () => {
         >
           <span className="w-2 h-2 rounded-full bg-slate-400" />
           <span>Suspended</span>
+          <span className="px-1.5 py-0.2 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-[10px]">
+            {summary?.suspended ?? 0}
+          </span>
         </button>
       </div>
 
@@ -656,6 +685,7 @@ export const EmployeeListPage: React.FC = () => {
                 onViewAttendance={(emp) => setSelectedEmployee(emp)}
                 onDeactivate={(emp) => setDeactivatingEmployee(emp)}
                 onActivate={handleActivate}
+                onSuspend={handleSuspend}
                 onDelete={(emp) => setDeletingEmployee(emp)}
                 onSendWarning={(emp) => setWarningEmployee(emp)}
                 onTerminate={(emp) => setTerminatingEmployee(emp)}
@@ -690,6 +720,7 @@ export const EmployeeListPage: React.FC = () => {
                 }}
                 onDeactivate={(e) => setDeactivatingEmployee(e)}
                 onActivate={handleActivate}
+                onSuspend={handleSuspend}
                 onDelete={(e) => setDeletingEmployee(e)}
                 onSendWarning={(e) => setWarningEmployee(e)}
                 onTerminate={(e) => setTerminatingEmployee(e)}
@@ -805,10 +836,15 @@ export const EmployeeListPage: React.FC = () => {
         </div>
       )}
 
-      {/* Slide-in Details Drawer for Selected Employee */}
+      {/* Full-Screen Employee View Modal */}
       {selectedEmployee && (
-        <div className="fixed inset-0 z-50 overflow-hidden bg-slate-900/50 backdrop-blur-xs flex justify-end">
-          <div className="relative w-full max-w-3xl bg-white dark:bg-slate-900 shadow-2xl h-full flex flex-col animate-in slide-in-from-right duration-200">
+        <div
+          className="fixed inset-0 z-50 w-screen h-screen overflow-hidden bg-white dark:bg-slate-950 flex flex-col animate-in fade-in duration-150"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Employee Details - ${selectedEmployee.name}`}
+        >
+          <div className="relative w-full h-full bg-white dark:bg-slate-950 flex flex-col overflow-hidden">
             <EmployeeDetails
               employee={selectedEmployee}
               onClose={() => setSelectedEmployee(null)}

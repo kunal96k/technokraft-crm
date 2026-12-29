@@ -473,7 +473,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
                       type="text"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      placeholder="+91 98765 43210"
+                      placeholder="Enter your phone number"
                       className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]/40"
                     />
                   </div>
@@ -486,7 +486,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
                       type="email"
                       value={personalEmail}
                       onChange={(e) => setPersonalEmail(e.target.value)}
-                      placeholder="personal@gmail.com"
+                      placeholder="Enter your personal email"
                       className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]/40"
                     />
                   </div>

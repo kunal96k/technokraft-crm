@@ -16,7 +16,7 @@ import { useLiveWorkingTime } from '../../utils/workingHoursUtils';
 import { LogoutTaskCheckResponse } from '../../types/projects';
 import { checkLogoutTaskEligibility } from '../../services/dailyTaskUpdateService';
 import { PendingDailyUpdatesModal } from '../projects/PendingDailyUpdatesModal';
-import { isSuperAdminOrSystemAdmin } from '../../utils/securityUtils';
+import { isSuperAdminOrSystemAdmin, isCollegePortalUser } from '../../utils/securityUtils';
 
 interface LogoutConfirmModalProps {
   isOpen: boolean;
@@ -31,7 +31,8 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
   onConfirm,
   user,
 }) => {
-  const bypassTaskCheck = isSuperAdminOrSystemAdmin(user);
+  const isCollegePortal = isCollegePortalUser(user);
+  const bypassTaskCheck = isSuperAdminOrSystemAdmin(user) || isCollegePortal;
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [phase, setPhase] = useState<'checking' | 'pending_tasks' | 'ready'>(
     bypassTaskCheck ? 'ready' : 'checking'
@@ -228,8 +229,17 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
               <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 flex items-start gap-3">
                 <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                 <div className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
-                  <span className="font-semibold block mb-0.5">Work Hours Warning</span>
-                  Are you sure you want to sign out? Your live working session will end and your total working hours for today will be stopped and recorded.
+                  {isCollegePortal ? (
+                    <>
+                      <span className="font-semibold block mb-0.5">End College Portal Session</span>
+                      Are you sure you want to sign out from {user?.collegeName || 'the College Authority Portal'}? Your logout timestamp will be recorded for portal audit logs.
+                    </>
+                  ) : (
+                    <>
+                      <span className="font-semibold block mb-0.5">Work Hours Warning</span>
+                      Are you sure you want to sign out? Your live working session will end and your total working hours for today will be stopped and recorded.
+                    </>
+                  )}
                 </div>
               </div>
 

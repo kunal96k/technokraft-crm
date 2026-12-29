@@ -21,12 +21,15 @@ import {
   TrendingUp,
   FileText,
   BarChart3,
+  Building2,
+  GraduationCap,
 } from 'lucide-react';
 import { BrandLogo } from '../../components/common/BrandLogo';
 import { useToast } from '../../context/ToastContext';
+import { isCollegePortalUser, getDefaultCollegeRoute } from '../../utils/securityUtils';
 
 export const LoginPage: React.FC = () => {
-  const { login, changePassword, isAuthenticated } = useAuth();
+  const { login, changePassword, isAuthenticated, user } = useAuth();
   const { resolvedTheme, setTheme } = useTheme();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -36,6 +39,7 @@ export const LoginPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
+  const [loginType, setLoginType] = useState<'EMPLOYEE' | 'COLLEGE'>('EMPLOYEE');
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -46,18 +50,18 @@ export const LoginPage: React.FC = () => {
   const [resetError, setResetError] = useState<string | null>(null);
   const [isResetting, setIsResetting] = useState(false);
 
-  // Redirect to /work/my-tasks on login or if already authenticated
+  // Redirect to appropriate portal on login or if already authenticated
   const rawFrom = (location.state as any)?.from?.pathname;
   const redirectDestination =
-    rawFrom && rawFrom !== '/login' && rawFrom !== '/dashboard'
+    rawFrom && rawFrom !== '/login' && rawFrom !== '/dashboard' && !rawFrom.startsWith('/college')
       ? rawFrom
       : '/work/my-tasks';
 
   useEffect(() => {
     if (isAuthenticated) {
-      navigate(redirectDestination, { replace: true });
+      navigate(isCollegePortalUser(user) ? getDefaultCollegeRoute(user) : redirectDestination, { replace: true });
     }
-  }, [isAuthenticated, navigate, redirectDestination]);
+  }, [isAuthenticated, user, navigate, redirectDestination]);
 
   // Notify user if session ended due to Indian Time Zone End-of-Day auto-logout
   useEffect(() => {
@@ -92,14 +96,19 @@ export const LoginPage: React.FC = () => {
         usernameOrEmail: usernameOrEmail.trim(),
         password,
         rememberMe,
+        loginType,
       });
 
       if (response.requirePasswordReset) {
         toast.info('Initial login detected. Please set your new secure password.', 'Password Reset Required');
         setShowForceResetModal(true);
       } else {
-        toast.success(`Welcome back, ${response.user?.name || 'Super Admin'}! Access granted.`, 'Authentication Successful');
-        navigate(redirectDestination, { replace: true });
+        const isClg = isCollegePortalUser(response.user);
+        toast.success(
+          `Welcome back, ${response.user?.name || (isClg ? 'College Authority' : 'Super Admin')}! Access granted.`,
+          isClg ? 'College Portal Signed In' : 'Authentication Successful'
+        );
+        navigate(isClg ? getDefaultCollegeRoute(response.user) : redirectDestination, { replace: true });
       }
     } catch (err: any) {
       console.error('[LoginPage] Login failed:', err);
@@ -136,8 +145,8 @@ export const LoginPage: React.FC = () => {
         confirmPassword,
       });
       setShowForceResetModal(false);
-      toast.success('Password updated successfully. Accessing CRM...', 'Password Changed');
-      navigate(redirectDestination, { replace: true });
+      toast.success('Password updated successfully. Redirecting...', 'Password Changed');
+      navigate(isCollegePortalUser(user) || loginType === 'COLLEGE' ? getDefaultCollegeRoute(user) : redirectDestination, { replace: true });
     } catch (err: any) {
       const errMsg = err.message || 'Failed to update password.';
       setResetError(errMsg);
@@ -287,11 +296,55 @@ export const LoginPage: React.FC = () => {
             </div>
 
             <div>
+              {/* Dual Portal Tab Switcher: Employee Login vs College Login */}
+              <div
+                role="tablist"
+                aria-label="Select portal login mode"
+                className="grid grid-cols-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 mb-4"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={loginType === 'EMPLOYEE'}
+                  onClick={() => {
+                    setLoginType('EMPLOYEE');
+                    setErrorMessage(null);
+                  }}
+                  className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    loginType === 'EMPLOYEE'
+                      ? 'bg-white dark:bg-slate-900 text-[#5B4DB7] dark:text-purple-300 shadow-xs border border-slate-200/80 dark:border-slate-700'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <Building2 className="w-3.5 h-3.5" />
+                  <span>Employee Login</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={loginType === 'COLLEGE'}
+                  onClick={() => {
+                    setLoginType('COLLEGE');
+                    setErrorMessage(null);
+                  }}
+                  className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    loginType === 'COLLEGE'
+                      ? 'bg-white dark:bg-slate-900 text-[#5B4DB7] dark:text-purple-300 shadow-xs border border-slate-200/80 dark:border-slate-700'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <GraduationCap className="w-3.5 h-3.5" />
+                  <span>College Login</span>
+                </button>
+              </div>
+
               <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-                Employee Sign In
+                {loginType === 'COLLEGE' ? 'College Portal Sign In' : 'Employee Sign In'}
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                Enter your username or corporate email to access the CRM portal.
+                {loginType === 'COLLEGE'
+                  ? 'Authorized Principal, HOD, CR, or Monitor access for college intern reports.'
+                  : 'Enter your username or corporate email to access the CRM portal.'}
               </p>
             </div>
           </div>
@@ -312,7 +365,7 @@ export const LoginPage: React.FC = () => {
                 htmlFor="login-username"
                 className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
               >
-                Username or Corporate Email
+                {loginType === 'COLLEGE' ? 'College Authority Username or Email' : 'Username or Corporate Email'}
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -324,7 +377,7 @@ export const LoginPage: React.FC = () => {
                   required
                   autoFocus
                   autoComplete="username"
-                  placeholder="e.g. admin or kunal.patil@technokraftservices.com"
+                  placeholder={loginType === 'COLLEGE' ? 'Enter your college authority username' : 'Enter your username or email'}
                   value={usernameOrEmail}
                   onChange={(e) => setUsernameOrEmail(e.target.value)}
                   className="w-full h-11.5 sm:h-11 pl-11 pr-3.5 bg-slate-50 dark:bg-slate-800/60 sm:bg-white sm:dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 sm:dark:border-slate-800 rounded-2xl sm:rounded-xl text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]/40 focus:border-[#5B4DB7] shadow-2xs transition-all"
@@ -341,12 +394,18 @@ export const LoginPage: React.FC = () => {
                 >
                   Password
                 </label>
-                <Link
-                  to="/forgot-password"
-                  className="text-[11px] font-medium text-[#5B4DB7] dark:text-purple-400 hover:underline cursor-pointer active:opacity-80"
-                >
-                  Forgot password?
-                </Link>
+                {loginType === 'EMPLOYEE' ? (
+                  <Link
+                    to="/forgot-password"
+                    className="text-[11px] font-medium text-[#5B4DB7] dark:text-purple-400 hover:underline cursor-pointer active:opacity-80"
+                  >
+                    Forgot password?
+                  </Link>
+                ) : (
+                  <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500">
+                    Managed by TechnoKraft Admin
+                  </span>
+                )}
               </div>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">

@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   AlertTriangle,
   UserMinus,
+  UserCheck,
 } from 'lucide-react';
 import { Employee } from '../../types/employees';
 import {
@@ -33,6 +34,7 @@ interface EmployeeCardProps {
   onResetPassword?: (employee: Employee) => void;
   onDeactivate?: (employee: Employee) => void;
   onActivate?: (employee: Employee) => void;
+  onSuspend?: (employee: Employee) => void;
   onDelete?: (employee: Employee) => void;
   onViewPerformance?: (employee: Employee) => void;
   onViewAttendance?: (employee: Employee) => void;
@@ -48,6 +50,7 @@ export const EmployeeCard: React.FC<EmployeeCardProps> = ({
   onResetPassword,
   onDeactivate,
   onActivate,
+  onSuspend,
   onDelete,
   onViewPerformance,
   onViewAttendance,
@@ -109,6 +112,12 @@ export const EmployeeCard: React.FC<EmployeeCardProps> = ({
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {employee.role} • {employee.department}
             </p>
+            {(employee.collegeName || employee.academicYear) && (
+              <p className="text-[10px] font-medium text-[#5B4DB7] dark:text-purple-400 mt-0.5 truncate max-w-[200px]">
+                {employee.studentType === 'EXTERNAL' ? employee.collegeName : 'Internal'}
+                {employee.academicYear ? ` • ${employee.academicYear}` : ''}
+              </p>
+            )}
           </div>
         </div>
 
@@ -183,6 +192,26 @@ export const EmployeeCard: React.FC<EmployeeCardProps> = ({
                   className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                 >
                   <Edit2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+              {onActivate && canDelete && employee.status !== 'Active' && (
+                <button
+                  type="button"
+                  onClick={() => onActivate(employee)}
+                  title="Activate / Restore Account"
+                  className="p-1.5 rounded-lg text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer"
+                >
+                  <UserCheck className="w-3.5 h-3.5" />
+                </button>
+              )}
+              {onSuspend && canDelete && employee.status === 'Active' && (
+                <button
+                  type="button"
+                  onClick={() => onSuspend(employee)}
+                  title="Suspend Account"
+                  className="p-1.5 rounded-lg text-amber-600 hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/40 cursor-pointer"
+                >
+                  <Lock className="w-3.5 h-3.5" />
                 </button>
               )}
               {/* Superior Super Admin can delete anyone except themselves; non-superior cannot delete Super Admins */}

@@ -85,7 +85,7 @@ export const TerminateEmployeeModal: React.FC<TerminateEmployeeModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
       <div className="bg-white dark:bg-[#1E293B] w-full max-w-xl rounded-2xl shadow-2xl border border-rose-200 dark:border-rose-900/60 overflow-hidden my-6 animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[92vh]">
         {/* Header - Fixed Pinned */}
         <div className="px-6 py-4 bg-rose-50/90 dark:bg-rose-950/40 border-b border-rose-200 dark:border-rose-900/60 flex items-center justify-between shrink-0">
@@ -288,7 +288,7 @@ export const TerminateEmployeeModal: React.FC<TerminateEmployeeModalProps> = ({
       {/* Interactive Email Letter Preview Modal */}
       {isPreviewOpen && (
         <div
-          className="fixed inset-0 z-60 flex items-center justify-center bg-black/70 backdrop-blur-xs p-3 sm:p-5 animate-in fade-in duration-150"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 backdrop-blur-xs p-3 sm:p-5 animate-in fade-in duration-150"
           onClick={() => setIsPreviewOpen(false)}
         >
           <div

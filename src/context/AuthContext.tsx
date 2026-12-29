@@ -46,9 +46,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       // Check if session belongs to a previous Indian Time Zone (Asia/Kolkata) date
+      // College Authority accounts do not run on employee attendance shifts
+      const storedUser = authService.getStoredUser();
       const sessionISTDate = authService.getStoredISTDate();
       const currentISTDate = authService.getISTDateString();
-      if (sessionISTDate && sessionISTDate !== currentISTDate) {
+      if (storedUser?.userType !== 'COLLEGE_USER' && sessionISTDate && sessionISTDate !== currentISTDate) {
         console.warn(`[AuthContext] Session expired: day completed in Asia/Kolkata (stored=${sessionISTDate}, current=${currentISTDate}). Auto logging out.`);
         sessionStorage.setItem(authService.LOGOUT_REASON_KEY, 'eod_auto_logout');
         authService.clearStoredAuth();
@@ -95,10 +97,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const currentToken = authService.getStoredToken();
       if (!currentToken) return;
 
+      const storedUser = authService.getStoredUser();
       const storedISTDate = authService.getStoredISTDate();
       const currentISTDate = authService.getISTDateString();
 
-      if (storedISTDate && storedISTDate !== currentISTDate) {
+      if (storedUser?.userType !== 'COLLEGE_USER' && storedISTDate && storedISTDate !== currentISTDate) {
         console.warn(`[AuthContext] Working day completed in Asia/Kolkata timezone (stored=${storedISTDate}, current=${currentISTDate}). Auto-logging out.`);
         sessionStorage.setItem(authService.LOGOUT_REASON_KEY, 'eod_auto_logout');
         authService.clearStoredAuth();

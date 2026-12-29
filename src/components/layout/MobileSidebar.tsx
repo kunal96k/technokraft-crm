@@ -3,12 +3,13 @@ import { X, LogOut } from 'lucide-react';
 import { BrandLogo } from '../common/BrandLogo';
 import { SidebarSection } from './SidebarSection';
 import { SidebarItem } from './SidebarItem';
-import { NAVIGATION_CONFIG, filterVisibleNavigationItem } from '../../config/navigation';
+import { NAVIGATION_CONFIG, COLLEGE_NAVIGATION_CONFIG, filterVisibleNavigationItem } from '../../config/navigation';
 import { UserRole } from '../../types/navigation';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { LogoutConfirmModal } from './LogoutConfirmModal';
+import { isCollegePortalUser } from '../../utils/securityUtils';
 
 interface MobileSidebarProps {
   isOpen: boolean;
@@ -103,7 +104,7 @@ export const MobileSidebar: React.FC<MobileSidebarProps> = ({
 
         {/* Scrollable Navigation */}
         <div className="flex-1 overflow-y-auto px-3 py-3 space-y-0.5">
-          {NAVIGATION_CONFIG.map((section) => {
+          {(isCollegePortalUser(authUser) ? COLLEGE_NAVIGATION_CONFIG : NAVIGATION_CONFIG).map((section) => {
             const visibleItems = section.items
               .map((item) =>
                 filterVisibleNavigationItem(item, currentRole, (authUser as any)?.allowedModules, authUser)

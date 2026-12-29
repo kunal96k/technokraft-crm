@@ -62,7 +62,7 @@ export async function fetchAuditLogs(
 
   if (!res.ok) {
     if (res.status === 403) {
-      throw new Error('Access denied. Audit logs are restricted to Super Admin / System Administrator only.');
+      throw new Error('Access denied. Audit logs are strictly restricted to the System Administrator role only.');
     }
     const errBody = await res.json().catch(() => ({}));
     throw new Error(errBody.message || `Failed to fetch audit logs: HTTP ${res.status}`);
@@ -103,7 +103,7 @@ export async function fetchAuditLogSummary(): Promise<AuditLogSummaryData> {
 
   if (!res.ok) {
     if (res.status === 403) {
-      throw new Error('Access denied. Audit logs are restricted to Super Admin / System Administrator only.');
+      throw new Error('Access denied. Audit logs are strictly restricted to the System Administrator role only.');
     }
     const errBody = await res.json().catch(() => ({}));
     throw new Error(errBody.message || `Failed to fetch audit log summary: HTTP ${res.status}`);
@@ -124,7 +124,7 @@ export async function fetchAuditLogById(id: number | string): Promise<AuditLogIt
   if (!res.ok) {
     if (res.status === 404) return null;
     if (res.status === 403) {
-      throw new Error('Access denied. Audit logs are restricted to Super Admin / System Administrator only.');
+      throw new Error('Access denied. Audit logs are strictly restricted to the System Administrator role only.');
     }
     const errBody = await res.json().catch(() => ({}));
     throw new Error(errBody.message || `Failed to fetch audit log #${id}: HTTP ${res.status}`);

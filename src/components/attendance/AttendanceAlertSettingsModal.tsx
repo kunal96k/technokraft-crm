@@ -398,11 +398,10 @@ export const AttendanceAlertSettingsModal: React.FC<AttendanceAlertSettingsModal
                     Automated Late Warning Emails
                   </span>
                   <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                      isEnabled
-                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
-                        : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-400'
-                    }`}
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isEnabled
+                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
+                      : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-400'
+                      }`}
                   >
                     {isEnabled ? 'ENABLED' : 'DISABLED'}
                   </span>
@@ -418,14 +417,12 @@ export const AttendanceAlertSettingsModal: React.FC<AttendanceAlertSettingsModal
                 role="switch"
                 aria-checked={isEnabled}
                 onClick={() => setIsEnabled(!isEnabled)}
-                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#5B4DB7] ${
-                  isEnabled ? 'bg-[#5B4DB7]' : 'bg-slate-300 dark:bg-slate-700'
-                }`}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#5B4DB7] ${isEnabled ? 'bg-[#5B4DB7]' : 'bg-slate-300 dark:bg-slate-700'
+                  }`}
               >
                 <span
-                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                    isEnabled ? 'translate-x-5' : 'translate-x-0'
-                  }`}
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${isEnabled ? 'translate-x-5' : 'translate-x-0'
+                    }`}
                 />
               </button>
             </div>
@@ -731,7 +728,7 @@ export const AttendanceAlertSettingsModal: React.FC<AttendanceAlertSettingsModal
                 type="email"
                 value={superAdminEmail}
                 onChange={(e) => setSuperAdminEmail(e.target.value)}
-                placeholder="siddhantdadel10@gmail.com"
+                placeholder="Enter recipient email address"
                 className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]"
               />
               <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
@@ -761,7 +758,7 @@ export const AttendanceAlertSettingsModal: React.FC<AttendanceAlertSettingsModal
                   value={newRecipientInput}
                   onChange={(e) => setNewRecipientInput(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  placeholder="e.g. hr@technokraftservices.com"
+                  placeholder="Enter CC email address"
                   className="flex-1 px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]"
                 />
                 <button
@@ -823,7 +820,7 @@ export const AttendanceAlertSettingsModal: React.FC<AttendanceAlertSettingsModal
                     type="text"
                     value={hrName}
                     onChange={(e) => setHrName(e.target.value)}
-                    placeholder="e.g. HR Department"
+                    placeholder="Enter HR coordinator name"
                     className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]"
                   />
                 </div>
@@ -837,7 +834,7 @@ export const AttendanceAlertSettingsModal: React.FC<AttendanceAlertSettingsModal
                     type="email"
                     value={hrEmail}
                     onChange={(e) => setHrEmail(e.target.value)}
-                    placeholder="e.g. hr@technokraftservices.com"
+                    placeholder="Enter HR official email address"
                     className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]"
                   />
                 </div>
@@ -851,7 +848,7 @@ export const AttendanceAlertSettingsModal: React.FC<AttendanceAlertSettingsModal
                     type="text"
                     value={hrPhone}
                     onChange={(e) => setHrPhone(e.target.value)}
-                    placeholder="e.g. +91 98765 43210"
+                    placeholder="Enter contact phone number"
                     className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]"
                   />
                 </div>
@@ -964,8 +961,8 @@ export const AttendanceAlertSettingsModal: React.FC<AttendanceAlertSettingsModal
                     {previewTemplate === 'late'
                       ? 'Template 1: Daily Late Punch-in Intimation'
                       : previewTemplate === 'warning'
-                      ? 'Template 2: Notice of Warning of Termination (4th Late)'
-                      : 'Template 3: Official Notice of Termination'}
+                        ? 'Template 2: Notice of Warning of Termination (4th Late)'
+                        : 'Template 3: Official Notice of Termination'}
                   </h4>
                   <p className="text-[10px] text-slate-500 dark:text-slate-400">
                     Live HTML preview styled with TechnoKraft brand identity &amp; mobile responsiveness
@@ -979,11 +976,10 @@ export const AttendanceAlertSettingsModal: React.FC<AttendanceAlertSettingsModal
                   <button
                     type="button"
                     onClick={() => setPreviewDevice('mobile')}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
-                      previewDevice === 'mobile'
-                        ? 'bg-white dark:bg-[#1E293B] text-slate-900 dark:text-white shadow-2xs'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                    }`}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${previewDevice === 'mobile'
+                      ? 'bg-white dark:bg-[#1E293B] text-slate-900 dark:text-white shadow-2xs'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                      }`}
                   >
                     <Smartphone className="w-3.5 h-3.5" />
                     <span>Mobile (380px)</span>
@@ -991,11 +987,10 @@ export const AttendanceAlertSettingsModal: React.FC<AttendanceAlertSettingsModal
                   <button
                     type="button"
                     onClick={() => setPreviewDevice('desktop')}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
-                      previewDevice === 'desktop'
-                        ? 'bg-white dark:bg-[#1E293B] text-slate-900 dark:text-white shadow-2xs'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                    }`}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${previewDevice === 'desktop'
+                      ? 'bg-white dark:bg-[#1E293B] text-slate-900 dark:text-white shadow-2xs'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                      }`}
                   >
                     <Monitor className="w-3.5 h-3.5" />
                     <span>Desktop (620px)</span>
@@ -1015,9 +1010,8 @@ export const AttendanceAlertSettingsModal: React.FC<AttendanceAlertSettingsModal
             {/* Live Preview Container */}
             <div className="flex-1 bg-slate-100 dark:bg-[#070D18] p-4 overflow-y-auto flex items-start justify-center">
               <div
-                className={`bg-white rounded-xl shadow-md overflow-hidden transition-all duration-300 w-full ${
-                  previewDevice === 'mobile' ? 'max-w-[400px]' : 'max-w-[640px]'
-                }`}
+                className={`bg-white rounded-xl shadow-md overflow-hidden transition-all duration-300 w-full ${previewDevice === 'mobile' ? 'max-w-[400px]' : 'max-w-[640px]'
+                  }`}
               >
                 <div
                   className="email-preview-frame"

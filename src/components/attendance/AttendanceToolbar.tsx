@@ -354,6 +354,7 @@ export const AttendanceToolbar: React.FC<AttendanceToolbarProps> = ({
             <option value="Late">Late Logins</option>
             <option value="Half Day">Half Day</option>
             <option value="Leave">On Leave</option>
+            <option value="Holiday">Holiday / Weekly Off</option>
             <option value="Absent">Absent</option>
           </select>
         </div>

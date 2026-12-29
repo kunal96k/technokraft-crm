@@ -35,11 +35,12 @@ import { CreateProjectModal } from '../../components/projects/CreateProjectModal
 import { EditProjectModal } from '../../components/projects/EditProjectModal';
 import { EmployeeAvatar } from '../../components/common/EmployeeAvatar';
 import { useAuth } from '../../context/AuthContext';
-import { canAccessDailyTaskReports } from '../../utils/securityUtils';
+import { canAccessDailyTaskReports, canViewProjectBudget } from '../../utils/securityUtils';
 
 export const ProjectsListPage: React.FC = () => {
   const { user: authUser } = useAuth();
   const canViewDailyReports = canAccessDailyTaskReports(authUser);
+  const canSeeProjectBudget = canViewProjectBudget(authUser);
   const navigate = useNavigate();
   const [projects, setProjects] = useState<DeliveryProjectRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -453,7 +454,7 @@ export const ProjectsListPage: React.FC = () => {
               <option value="projectCode:asc">Code (Asc)</option>
               <option value="projectCode:desc">Code (Desc)</option>
               <option value="targetDate:asc">Due Date (Earliest)</option>
-              <option value="budget:desc">Budget (High to Low)</option>
+              {canSeeProjectBudget && <option value="budget:desc">Budget (High to Low)</option>}
             </select>
           </div>
 
@@ -601,7 +602,7 @@ export const ProjectsListPage: React.FC = () => {
                           <Briefcase className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                           <span className="truncate">{project.companyName || project.clientName || 'Direct Client'}</span>
                         </p>
-                        {project.budget !== undefined && project.budget !== null && project.budget > 0 && (
+                        {canSeeProjectBudget && project.budget !== undefined && project.budget !== null && project.budget > 0 && (
                           <span
                             className="inline-flex items-center gap-0.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded border border-emerald-200/60 dark:border-emerald-900/60 shrink-0 font-mono"
                             title="Project Budget"

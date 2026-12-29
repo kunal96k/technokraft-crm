@@ -1,5 +1,5 @@
 import React from 'react';
-import { CalendarCheck, UserX, CalendarOff, ClockAlert, Clock, Hourglass } from 'lucide-react';
+import { CalendarCheck, UserX, CalendarOff, CalendarDays, ClockAlert, Clock, Hourglass } from 'lucide-react';
 import { Employee } from '../../types/employees';
 
 import { AttendanceSummaryData } from '../../services/attendanceService';
@@ -23,6 +23,7 @@ export const AttendanceSummaryCards: React.FC<AttendanceSummaryCardsProps> = ({
   const halfDay = summary?.halfDay ?? employees.filter((e) => e.todayAttendanceStatus === 'Half Day').length;
   const absent = summary?.absent ?? employees.filter((e) => e.todayAttendanceStatus === 'Absent').length;
   const onLeave = summary?.onLeave ?? employees.filter((e) => e.todayAttendanceStatus === 'Leave').length;
+  const holiday = summary?.holiday ?? employees.filter((e) => e.todayAttendanceStatus === 'Holiday').length;
   const late = summary?.late ?? employees.filter((e) => e.todayAttendanceStatus === 'Late').length;
   const currentlyWorking = summary?.currentlyWorking ?? employees.filter((e) => e.workStatus === 'Working').length;
 
@@ -68,6 +69,16 @@ export const AttendanceSummaryCards: React.FC<AttendanceSummaryCardsProps> = ({
       filterKey: 'Leave',
     },
     {
+      id: 'holiday',
+      title: 'Holiday',
+      value: holiday,
+      subtitle: 'Weekly off / calendar',
+      icon: CalendarDays,
+      color: 'text-teal-600 dark:text-teal-400',
+      bgColor: 'bg-teal-50 dark:bg-teal-950/40',
+      filterKey: 'Holiday',
+    },
+    {
       id: 'late',
       title: 'Late Logins',
       value: late,
@@ -90,7 +101,7 @@ export const AttendanceSummaryCards: React.FC<AttendanceSummaryCardsProps> = ({
   ];
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-7 gap-3">
       {cards.map((card) => {
         const Icon = card.icon;
         const isSelected = selectedFilter === card.filterKey;

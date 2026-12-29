@@ -259,7 +259,7 @@ export const CreateMeetingModal: React.FC<CreateMeetingModalProps> = ({
                       type="text"
                       value={customEmail}
                       onChange={(e) => setCustomEmail(e.target.value)}
-                      placeholder="e.g. team@company.com or phone"
+                      placeholder="Enter email address or phone number"
                       className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]/40"
                     />
                   </div>

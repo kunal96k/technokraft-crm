@@ -210,7 +210,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                     setName(e.target.value);
                     if (errors.name) setErrors((prev) => ({ ...prev, name: '' }));
                   }}
-                  placeholder="Enter full name (e.g. Kunal Patil)"
+                  placeholder="Enter full name"
                   className={`w-full pl-8 pr-3 py-2 text-xs rounded-lg border ${
                     errors.name
                       ? 'border-rose-400 dark:border-rose-500'
@@ -230,7 +230,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                 type="text"
                 value={employeeId}
                 onChange={(e) => setEmployeeId(e.target.value)}
-                placeholder="Enter employee code (e.g. EMP-0025)"
+                placeholder="Enter employee code"
                 className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/20 font-mono"
               />
             </div>
@@ -249,7 +249,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                   setEmail(e.target.value);
                   if (errors.email) setErrors((prev) => ({ ...prev, email: '' }));
                 }}
-                placeholder="Enter company email (e.g. kunal.p@technokraft.in)"
+                placeholder="Enter company email address"
                 className={`w-full pl-8 pr-3 py-2 text-xs rounded-lg border ${
                   errors.email
                     ? 'border-rose-400 dark:border-rose-500'

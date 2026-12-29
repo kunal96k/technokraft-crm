@@ -26,8 +26,12 @@ import { MyWorkPage } from '../pages/work/MyWorkPage';
 import { PerformanceReportPage } from '../pages/reports/PerformanceReportPage';
 import { EmployeePerformanceDetailPage } from '../pages/reports/EmployeePerformanceDetailPage';
 import { AnalyticsPage } from '../pages/reports/AnalyticsPage';
+import { PaymentsListPage } from '../pages/payments/PaymentsListPage';
+import { PaymentDetailsPage } from '../pages/payments/PaymentDetailsPage';
+import { PaymentsReportPage } from '../pages/payments/PaymentsReportPage';
 import { EmployeeListPage } from '../pages/employees/EmployeeListPage';
 import { AttendancePage } from '../pages/attendance/AttendancePage';
+import { CompanyCalendarPage } from '../pages/attendance/CompanyCalendarPage';
 import { GeneralSettingsPage } from '../pages/settings/GeneralSettingsPage';
 import { AuditLogsPage } from '../pages/audit/AuditLogsPage';
 import { NotificationsPage } from '../pages/notifications/NotificationsPage';
@@ -35,6 +39,13 @@ import { LoginPage } from '../pages/auth/LoginPage';
 import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from '../pages/auth/ResetPasswordPage';
 import { ProtectedRoute } from '../components/auth/ProtectedRoute';
+import { CollegesManagementPage } from '../pages/colleges/CollegesManagementPage';
+import { CollegeDashboardPage } from '../pages/collegePortal/CollegeDashboardPage';
+import { CollegeInternsPage } from '../pages/collegePortal/CollegeInternsPage';
+import { CollegeKanbanPage } from '../pages/collegePortal/CollegeKanbanPage';
+import { CollegeDailyUpdatesPage } from '../pages/collegePortal/CollegeDailyUpdatesPage';
+import { CollegeAttendancePage } from '../pages/collegePortal/CollegeAttendancePage';
+import { CollegeReportsPage } from '../pages/collegePortal/CollegeReportsPage';
 
 export const AppRoutes: React.FC = () => {
   return (
@@ -74,6 +85,24 @@ export const AppRoutes: React.FC = () => {
           <Route path="/opportunities/proposals" element={<ProposalsPage />} />
           <Route path="/opportunities/:id" element={<OpportunityDetailsPage />} />
 
+          {/* 5b. Payments & Installments Module */}
+          <Route
+            path="/payments"
+            element={
+              <ProtectedRoute requirePaymentsAccess>
+                <PaymentsListPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/payments/:id"
+            element={
+              <ProtectedRoute requirePaymentsAccess>
+                <PaymentDetailsPage />
+              </ProtectedRoute>
+            }
+          />
+
           {/* 6. Delivery & Projects Module */}
           <Route path="/projects" element={<ProjectsListPage />} />
           <Route path="/projects/:id" element={<ProjectDetailsPage />} />
@@ -111,11 +140,23 @@ export const AppRoutes: React.FC = () => {
             path="/reports/analytics"
             element={<ProtectedRoute allowedRoles={['Super Admin', 'Admin', 'Sales Manager', 'Manager']} moduleKey="reports"><AnalyticsPage /></ProtectedRoute>}
           />
+          <Route
+            path="/reports/payments"
+            element={
+              <ProtectedRoute requirePaymentsAccess>
+                <PaymentsReportPage />
+              </ProtectedRoute>
+            }
+          />
 
           {/* 7. Employees Module */}
           <Route
             path="/employees"
-            element={<ProtectedRoute allowedRoles={['Super Admin', 'Admin', 'Sales Manager', 'Manager']} moduleKey="employees"><EmployeeListPage /></ProtectedRoute>}
+            element={
+              <ProtectedRoute requireSystemAdministrator>
+                <EmployeeListPage />
+              </ProtectedRoute>
+            }
           />
           <Route
             path="/employees/attendance"
@@ -125,27 +166,93 @@ export const AppRoutes: React.FC = () => {
             path="/attendance"
             element={<ProtectedRoute allowedRoles={['Super Admin', 'Admin', 'Sales Manager', 'Manager']} moduleKey="employees"><AttendancePage /></ProtectedRoute>}
           />
+          <Route
+            path="/employees/calendar"
+            element={<CompanyCalendarPage />}
+          />
 
-          {/* 8. Settings Module */}
+          {/* 8. Settings Module — Strictly restricted to System Administrator ONLY */}
           <Route
             path="/settings"
             element={
-              <ProtectedRoute allowedRoles={['Super Admin', 'Admin']} moduleKey="settings">
+              <ProtectedRoute requireSystemAdministrator>
                 <Navigate to="/settings/general" replace />
               </ProtectedRoute>
             }
           />
           <Route
             path="/settings/general"
-            element={<ProtectedRoute allowedRoles={['Super Admin', 'Admin']} moduleKey="settings"><GeneralSettingsPage /></ProtectedRoute>}
+            element={
+              <ProtectedRoute requireSystemAdministrator>
+                <GeneralSettingsPage />
+              </ProtectedRoute>
+            }
           />
 
-          {/* 9. Audit Logs Module — Strictly restricted to Super Admin / System Administrator */}
+          {/* 9. Audit Logs & Colleges Administration — Strictly restricted to System Administrator ONLY */}
           <Route
             path="/audit-logs"
             element={
-              <ProtectedRoute requireSuperAdmin>
+              <ProtectedRoute requireSystemAdministrator>
                 <AuditLogsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/colleges"
+            element={
+              <ProtectedRoute requireSystemAdministrator>
+                <CollegesManagementPage />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* 9b. College Authority Portal (Read-Only Strictly Scoped) */}
+          <Route
+            path="/college/dashboard"
+            element={
+              <ProtectedRoute requireCollegePortal moduleKey="college-dashboard">
+                <CollegeDashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/college/interns"
+            element={
+              <ProtectedRoute requireCollegePortal moduleKey="college-interns">
+                <CollegeInternsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/college/kanban"
+            element={
+              <ProtectedRoute requireCollegePortal moduleKey="college-kanban">
+                <CollegeKanbanPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/college/daily-updates"
+            element={
+              <ProtectedRoute requireCollegePortal moduleKey="college-daily-updates">
+                <CollegeDailyUpdatesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/college/attendance"
+            element={
+              <ProtectedRoute requireCollegePortal moduleKey="college-attendance">
+                <CollegeAttendancePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/college/reports"
+            element={
+              <ProtectedRoute requireCollegePortal moduleKey="college-reports">
+                <CollegeReportsPage />
               </ProtectedRoute>
             }
           />

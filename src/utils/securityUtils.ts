@@ -13,6 +13,9 @@
 
 export interface SecurityUserLike {
   id?: string | number | null;
+  userType?: string | null;
+  collegeId?: number | null;
+  allowedModules?: string[] | null;
   isSuperAdmin?: boolean | null;
   accessRole?: string | null;
   role?: string | null;
@@ -29,12 +32,48 @@ const SUPER_ADMIN_ROLES = new Set([
   'super_admin',
 ]);
 
+export const isCollegePortalUser = (entity?: SecurityUserLike | null): boolean => {
+  if (!entity) return false;
+  if (entity.userType === 'COLLEGE_USER') return true;
+  const ar = (entity.accessRole || '').trim().toLowerCase();
+  return ar === 'college authority' && !!entity.collegeId;
+};
+
+const COLLEGE_ROUTE_PRIORITY: { id: string; path: string }[] = [
+  { id: 'college-dashboard', path: '/college/dashboard' },
+  { id: 'college-interns', path: '/college/interns' },
+  { id: 'college-kanban', path: '/college/kanban' },
+  { id: 'college-daily-updates', path: '/college/daily-updates' },
+  { id: 'college-attendance', path: '/college/attendance' },
+  { id: 'college-reports', path: '/college/reports' },
+];
+
+export const hasCollegeModuleAccess = (
+  entity?: SecurityUserLike | null,
+  moduleId?: string
+): boolean => {
+  if (!isCollegePortalUser(entity) || !moduleId) return false;
+  if (entity?.allowedModules === undefined || entity?.allowedModules === null) {
+    return true;
+  }
+  return Array.isArray(entity.allowedModules) && entity.allowedModules.includes(moduleId);
+};
+
+export const getDefaultCollegeRoute = (entity?: SecurityUserLike | null): string => {
+  if (!isCollegePortalUser(entity)) return '/work/my-tasks';
+  if (entity?.allowedModules === undefined || entity?.allowedModules === null) {
+    return '/college/dashboard';
+  }
+  const match = COLLEGE_ROUTE_PRIORITY.find((r) => entity.allowedModules!.includes(r.id));
+  return match ? match.path : '/college/dashboard';
+};
+
 /**
  * Returns true if the user is the ONE AND ONLY Superior Root Super Admin.
  * Has unrestricted full authority over all users, including other Super Admins.
  */
 export const isSuperiorSuperAdmin = (entity?: SecurityUserLike | null): boolean => {
-  if (!entity) return false;
+  if (!entity || isCollegePortalUser(entity)) return false;
   const email = (entity.email || '').trim().toLowerCase();
   const username = (entity.username || '').trim().toLowerCase();
   return (
@@ -48,7 +87,7 @@ export const isSuperiorSuperAdmin = (entity?: SecurityUserLike | null): boolean 
  * Checks if a given record, employee, or attendance entry belongs to any Super Admin account.
  */
 export const isSuperAdminRecord = (entity?: SecurityUserLike | null): boolean => {
-  if (!entity) return false;
+  if (!entity || isCollegePortalUser(entity)) return false;
 
   // 1. Explicit boolean flag if supplied by backend DTO
   if (entity.isSuperAdmin === true || (entity as any).is_super_admin === true) {
@@ -73,6 +112,27 @@ export const isSuperAdminRecord = (entity?: SecurityUserLike | null): boolean =>
   }
 
   return false;
+};
+
+const SYSTEM_ADMINISTRATOR_ROLES = new Set([
+  'system administrator',
+  'system admin',
+  'systemadministrator',
+  'system_admin',
+  'system_administrator',
+]);
+
+/**
+ * Strictly checks if a user holds the System Administrator role ONLY.
+ * Regular 'Super Admin', 'Admin', or 'Manager' accounts return false here unless they
+ * also explicitly hold the System Administrator role (or are the root Superior Super Admin).
+ */
+export const isSystemAdministrator = (entity?: SecurityUserLike | null): boolean => {
+  if (!entity || isCollegePortalUser(entity)) return false;
+  if (isSuperiorSuperAdmin(entity)) return true;
+  const ar = (entity.accessRole || '').trim().toLowerCase();
+  const r = (entity.role || '').trim().toLowerCase();
+  return SYSTEM_ADMINISTRATOR_ROLES.has(ar) || SYSTEM_ADMINISTRATOR_ROLES.has(r);
 };
 
 /**
@@ -111,7 +171,7 @@ export const isCurrentUserSuperAdmin = (currentUser?: SecurityUserLike | null): 
  * (used where administrative accounts are exempt from employee task/logout workflows).
  */
 export const isSuperAdminOrSystemAdmin = (entity?: SecurityUserLike | null): boolean => {
-  if (!entity) return false;
+  if (!entity || isCollegePortalUser(entity)) return false;
   if (isSuperAdminRecord(entity) || isSuperiorSuperAdmin(entity)) return true;
   const ar = (entity.accessRole || '').trim().toLowerCase();
   const r = (entity.role || '').trim().toLowerCase();
@@ -166,6 +226,54 @@ export const canAccessDailyTaskReports = (entity?: SecurityUserLike | null): boo
   if (!entity) return false;
   if (isSuperAdminOrSystemAdmin(entity)) return true;
   return matchesDailyReportRole(entity.accessRole) || matchesDailyReportRole(entity.role);
+};
+
+const PAYMENT_FULL_ROLES = new Set([
+  'super admin',
+  'superadmin',
+  'super_admin',
+  'system administrator',
+  'system admin',
+  'systemadministrator',
+  'manager',
+  'sales manager',
+  'project manager',
+  'finance',
+  'finance manager',
+]);
+
+/**
+ * Checks if user can access company-wide Payments, Installments, Receipts, and Financial Reports.
+ */
+export const canManagePayments = (
+  entity?: (SecurityUserLike & { department?: string | null; allowedModules?: string[] | null }) | null
+): boolean => {
+  if (!entity) return false;
+  if (isSuperAdminOrSystemAdmin(entity)) return true;
+  const ar = (entity.accessRole || '').trim().toLowerCase();
+  const r = (entity.role || '').trim().toLowerCase();
+  const dept = (entity.department || '').trim().toLowerCase();
+  if (PAYMENT_FULL_ROLES.has(ar) || PAYMENT_FULL_ROLES.has(r) || dept === 'finance') {
+    return true;
+  }
+  if (ar.includes('manager') || r.includes('manager')) return true;
+  if (Array.isArray(entity.allowedModules) && entity.allowedModules.includes('payments')) {
+    return true;
+  }
+  return false;
+};
+
+/**
+ * Checks if user can view confidential Project Budget / Amount badges inside All Projects.
+ * Default: NONE (unchecked) for all non-SuperAdmin employees.
+ * Super Admin / System Administrator always has full access.
+ */
+export const canViewProjectBudget = (
+  entity?: (SecurityUserLike & { allowedModules?: string[] | null }) | null
+): boolean => {
+  if (!entity) return false;
+  if (isSuperAdminOrSystemAdmin(entity)) return true;
+  return Array.isArray(entity.allowedModules) && entity.allowedModules.includes('project-budget');
 };
 
 /**

@@ -3,6 +3,7 @@ import { X, CheckCircle2, Trophy, IndianRupee, FolderKanban, Users, Calendar } f
 import { OpportunityRecord } from '../../types/opportunities';
 import { formatCurrencyINR } from '../../utils/currencyFormatters';
 import { createProjectFromOpportunity } from '../../services/projectService';
+import { createPaymentAccount, saveInstallmentsBatch } from '../../services/paymentService';
 import { fetchEmployees } from '../../services/employeeService';
 import { Employee } from '../../types/employees';
 
@@ -39,6 +40,11 @@ export const MarkWonModal: React.FC<MarkWonModalProps> = ({
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Payment plan quick setup
+  const [setupPaymentPlan, setSetupPaymentPlan] = useState(true);
+  const [paymentSplit, setPaymentSplit] = useState<'NONE' | '50_50' | '30_40_30' | '40_30_30'>('30_40_30');
+  const [applyGst, setApplyGst] = useState(false);
+
   useEffect(() => {
     fetchEmployees({ size: 100 })
       .then((res) => setEmployees(res.content || []))
@@ -52,23 +58,87 @@ export const MarkWonModal: React.FC<MarkWonModalProps> = ({
     const numVal = parseInt(finalValue.replace(/[^0-9]/g, ''), 10) || opportunity.estimatedValue;
 
     try {
-      // 1. Mark deal won in Opportunities
+      // 1. Mark deal won in Opportunities (await so finalValue persists BEFORE project/payment creation)
       const confirmFn = onConfirm || onConfirmWon;
       if (confirmFn) {
-        confirmFn(opportunity.id, numVal, closingDate, notes);
+        await Promise.resolve(confirmFn(opportunity.id, numVal, closingDate, notes));
       }
 
       // 2. If checked, initialize Delivery Project in Jira-style hub
+      let createdProjectId: number | undefined;
       if (autoCreateProject) {
         try {
-          await createProjectFromOpportunity(
+          const proj = await createProjectFromOpportunity(
             opportunity.id,
             projectManagerId ? Number(projectManagerId) : undefined,
             targetDeliveryDate
           );
+          createdProjectId = proj?.id;
           window.dispatchEvent(new Event('crm-projects-updated'));
         } catch (projErr) {
           console.error('Failed to auto-create delivery project:', projErr);
+        }
+      }
+
+      // 3. Configure payment ledger & optional installment split template
+      if (setupPaymentPlan && numVal > 0) {
+        try {
+          const account = await createPaymentAccount({
+            title: opportunity.name,
+            companyName: opportunity.companyName,
+            contactName: opportunity.contactName,
+            contactEmail: opportunity.contactEmail,
+            contactPhone: opportunity.contactPhone,
+            opportunityId: Number(opportunity.id),
+            opportunityCode: opportunity.opportunityCode,
+            projectId: createdProjectId,
+            leadCode: opportunity.leadCode,
+            quotedAmount: opportunity.estimatedValue || numVal,
+            finalAgreedAmount: numVal,
+            gstApplicable: applyGst,
+            gstPercent: 18,
+            wonDate: closingDate,
+            termsNotes: notes,
+          });
+          if (paymentSplit !== 'NONE' && account?.id) {
+            const ratios =
+              paymentSplit === '50_50'
+                ? [
+                    { title: 'Advance Payment (50%)', pct: 50, days: 0 },
+                    { title: 'Final Handover (50%)', pct: 50, days: 30 },
+                  ]
+                : paymentSplit === '40_30_30'
+                  ? [
+                      { title: 'Advance (40%)', pct: 40, days: 0 },
+                      { title: 'UAT Delivery (30%)', pct: 30, days: 20 },
+                      { title: 'Final Go-Live (30%)', pct: 30, days: 40 },
+                    ]
+                  : [
+                      { title: 'Booking Advance (30%)', pct: 30, days: 0 },
+                      { title: 'Mid-Delivery Milestone (40%)', pct: 40, days: 15 },
+                      { title: 'Final Go-Live (30%)', pct: 30, days: 30 },
+                    ];
+            const total = account.totalContractValue || numVal;
+            let alloc = 0;
+            const instItems = ratios.map((r, idx) => {
+              const d = new Date(closingDate || todayStr);
+              d.setDate(d.getDate() + r.days);
+              let amt = Math.round(((total * r.pct) / 100) * 100) / 100;
+              if (idx === ratios.length - 1) amt = Math.round((total - alloc) * 100) / 100;
+              else alloc += amt;
+              return {
+                installmentNo: idx + 1,
+                title: r.title,
+                percentage: r.pct,
+                dueAmount: amt,
+                dueDate: d.toISOString().split('T')[0],
+                reminderDaysBefore: 3,
+              };
+            });
+            await saveInstallmentsBatch(account.id, instItems, true);
+          }
+        } catch (payErr) {
+          console.warn('Payment account setup skipped or failed:', payErr);
         }
       }
 
@@ -217,6 +287,54 @@ export const MarkWonModal: React.FC<MarkWonModalProps> = ({
                     className="w-full p-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-medium text-slate-900 dark:text-white"
                   />
                 </div>
+              </div>
+            )}
+          </div>
+
+          {/* Payment Plan & Installments */}
+          <div className="p-3.5 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-900/40 space-y-2.5">
+            <label className="flex items-start gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={setupPaymentPlan}
+                onChange={(e) => setSetupPaymentPlan(e.target.checked)}
+                className="mt-0.5 rounded border-emerald-400 text-emerald-600"
+              />
+              <div>
+                <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <IndianRupee className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Initialize Payment Ledger & Installments</span>
+                </span>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  Create installment milestones tied to this final price with automatic due reminders
+                </p>
+              </div>
+            </label>
+            {setupPaymentPlan && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1.5 border-t border-emerald-200/60 dark:border-emerald-900/40 items-center">
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Installment Split Template
+                  </label>
+                  <select
+                    value={paymentSplit}
+                    onChange={(e) => setPaymentSplit(e.target.value as any)}
+                    className="w-full p-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"
+                  >
+                    <option value="30_40_30">30% Advance / 40% Mid / 30% Final</option>
+                    <option value="50_50">50% Advance / 50% Handover</option>
+                    <option value="40_30_30">40% Advance / 30% UAT / 30% Live</option>
+                    <option value="NONE">Set up custom schedule later</option>
+                  </select>
+                </div>
+                <label className="flex items-center gap-2 pt-4 font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={applyGst}
+                    onChange={(e) => setApplyGst(e.target.checked)}
+                  />
+                  <span>Add 18% GST on top</span>
+                </label>
               </div>
             )}
           </div>

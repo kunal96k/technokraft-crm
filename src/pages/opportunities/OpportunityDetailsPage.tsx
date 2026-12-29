@@ -60,6 +60,7 @@ import {
 } from '../../services/proposalService';
 import { generateProposalPDF, printProposalDocument } from '../../utils/proposalPdfGenerator';
 import { formatCurrencyINR } from '../../utils/currencyFormatters';
+import { PaymentLedgerPanel } from '../../components/payments/PaymentLedgerPanel';
 
 export const OpportunityDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -68,7 +69,7 @@ export const OpportunityDetailsPage: React.FC = () => {
   const [opportunity, setOpportunity] = useState<OpportunityRecord | null>(null);
   const [proposals, setProposals] = useState<ProposalRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'overview' | 'proposals' | 'activities' | 'followups'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'proposals' | 'activities' | 'followups' | 'payments'>('overview');
 
   // Modals
   const [isWonOpen, setIsWonOpen] = useState(false);
@@ -565,6 +566,17 @@ export const OpportunityDetailsPage: React.FC = () => {
         >
           Activity Timeline ({opportunity.activities?.length || 0})
         </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('payments')}
+          className={`pb-2.5 px-1 border-b-2 transition-colors cursor-pointer ${
+            activeTab === 'payments'
+              ? 'border-[#5B4DB7] text-[#5B4DB7] dark:text-purple-300'
+              : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+          }`}
+        >
+          Payments & Installments
+        </button>
       </div>
 
       {/* Tab 1: Overview & Scope */}
@@ -953,6 +965,27 @@ export const OpportunityDetailsPage: React.FC = () => {
             </div>
           )}
         </div>
+      )}
+
+      {/* Tab 5: Payments & Installments */}
+      {activeTab === 'payments' && (
+        <PaymentLedgerPanel
+          opportunityId={opportunity.id}
+          embedded
+          seedContext={{
+            title: opportunity.name,
+            companyName: opportunity.companyName,
+            contactName: opportunity.contactName,
+            contactEmail: opportunity.contactEmail,
+            contactPhone: opportunity.contactPhone,
+            leadCode: opportunity.leadCode,
+            opportunityCode: opportunity.opportunityCode,
+            serviceType: opportunity.service,
+            ownerName: opportunity.owner?.name,
+            quotedAmount: opportunity.estimatedValue,
+            finalAgreedAmount: opportunity.finalValue || opportunity.estimatedValue,
+          }}
+        />
       )}
 
       {/* MARK WON MODAL */}

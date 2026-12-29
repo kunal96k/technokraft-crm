@@ -49,7 +49,8 @@ export type EmployeeRole =
   | 'Sales Manager'
   | 'HR Executive'
   | 'Admin'
-  | 'Manager';
+  | 'Manager'
+  | 'System Administrator';
 
 export const EMPLOYEE_ROLES: EmployeeRole[] = [
   'Software Developer',
@@ -72,11 +73,13 @@ export const EMPLOYEE_ROLES: EmployeeRole[] = [
   'HR Executive',
   'Admin',
   'Manager',
+  'System Administrator',
 ];
 
 export const MANAGERS: string[] = [];
 
 export const CRM_ACCESS_ROLES = [
+  'System Administrator',
   'Super Admin',
   'Admin',
   'Project Manager',
@@ -217,6 +220,12 @@ export interface Employee {
   reportingManager: string;
   employmentType: EmploymentType;
   joiningDate: string;
+  internshipEndDate?: string;
+  studentType?: 'INTERNAL' | 'EXTERNAL' | string;
+  collegeId?: number;
+  collegeName?: string;
+  academicYear?: string;
+  workMode?: string;
   status: EmployeeStatus;
 
   // Work Shift Timing
@@ -326,6 +335,8 @@ export interface EmployeeFiltersState {
   manager: string;
   workStatus?: string;
   crmAccess?: string;
+  studentType?: string;
+  collegeId?: number;
 }
 
 export interface AttendanceFiltersState {

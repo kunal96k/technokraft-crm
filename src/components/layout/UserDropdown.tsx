@@ -23,6 +23,7 @@ import { ChangePasswordModal } from '../profile/ChangePasswordModal';
 import { LogoutConfirmModal } from './LogoutConfirmModal';
 import { useLiveWorkingTime } from '../../utils/workingHoursUtils';
 import { buildSafeApiUrl } from '../../utils/urlUtils';
+import { isSystemAdministrator, isCollegePortalUser } from '../../utils/securityUtils';
 import { AttendanceStatusBadge } from '../employees/EmployeeStatusBadge';
 
 interface UserDropdownProps {
@@ -52,6 +53,7 @@ export const UserDropdown: React.FC<UserDropdownProps> = ({ user, onRoleChange }
   const dropdownRef = useRef<HTMLDivElement>(null);
   const { theme, setTheme } = useTheme();
   const { user: authUser, logout } = useAuth();
+  const isCollegePortal = isCollegePortalUser(authUser);
   const navigate = useNavigate();
   const liveWorking = useLiveWorkingTime(authUser, 5000);
 
@@ -206,24 +208,37 @@ export const UserDropdown: React.FC<UserDropdownProps> = ({ user, onRoleChange }
                     </div>
                   ) : null}
 
-                  <div className="flex items-center justify-between text-[10px] bg-emerald-50/70 dark:bg-emerald-950/40 px-2 py-1 rounded-md border border-emerald-200/60 dark:border-emerald-800/50">
-                    <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-semibold">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                      Live Work Today:
-                    </span>
-                    <span className="font-mono font-bold text-slate-800 dark:text-slate-100">
-                      {liveWorking.formatted}
-                    </span>
-                  </div>
-                  {authUser?.todayBreakTime && authUser.todayBreakTime !== '0m' && authUser.todayBreakTime !== '---' && (
-                    <div className="flex items-center justify-between text-[10px] bg-amber-50/70 dark:bg-amber-950/40 px-2 py-1 rounded-md border border-amber-200/60 dark:border-amber-800/50">
-                      <span className="flex items-center gap-1 text-amber-700 dark:text-amber-400 font-semibold">
-                        Break Today:
+                  {isCollegePortal ? (
+                    <div className="flex flex-col gap-1 text-[10px] bg-purple-50/70 dark:bg-purple-950/40 px-2 py-1.5 rounded-md border border-purple-200/60 dark:border-purple-800/50">
+                      <span className="font-bold text-[#5B4DB7] dark:text-purple-300 truncate">
+                        {authUser?.collegeName || 'Partner College'}
                       </span>
-                      <span className="font-mono font-bold text-slate-800 dark:text-slate-100">
-                        {authUser.todayBreakTime}
+                      <span className="text-slate-600 dark:text-slate-400 truncate">
+                        {authUser?.collegeDesignation || authUser?.role || 'Authority'} • Read-Only Portal
                       </span>
                     </div>
+                  ) : (
+                    <>
+                      <div className="flex items-center justify-between text-[10px] bg-emerald-50/70 dark:bg-emerald-950/40 px-2 py-1 rounded-md border border-emerald-200/60 dark:border-emerald-800/50">
+                        <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-semibold">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                          Live Work Today:
+                        </span>
+                        <span className="font-mono font-bold text-slate-800 dark:text-slate-100">
+                          {liveWorking.formatted}
+                        </span>
+                      </div>
+                      {authUser?.todayBreakTime && authUser.todayBreakTime !== '0m' && authUser.todayBreakTime !== '---' && (
+                        <div className="flex items-center justify-between text-[10px] bg-amber-50/70 dark:bg-amber-950/40 px-2 py-1 rounded-md border border-amber-200/60 dark:border-amber-800/50">
+                          <span className="flex items-center gap-1 text-amber-700 dark:text-amber-400 font-semibold">
+                            Break Today:
+                          </span>
+                          <span className="font-mono font-bold text-slate-800 dark:text-slate-100">
+                            {authUser.todayBreakTime}
+                          </span>
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               </div>
@@ -256,18 +271,20 @@ export const UserDropdown: React.FC<UserDropdownProps> = ({ user, onRoleChange }
 
               {/* Menu Items */}
               <div className="py-1">
-                {/* 1. My Profile */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsOpen(false);
-                    setIsProfileModalOpen(true);
-                  }}
-                  className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-[#5B4DB7] dark:hover:text-purple-300 transition-colors text-left cursor-pointer"
-                >
-                  <User className="w-4 h-4 text-slate-400" />
-                  <span>My Profile</span>
-                </button>
+                {/* 1. My Profile (Employee CRM only; College Authority users manage credentials via Reset Password) */}
+                {!isCollegePortal && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsOpen(false);
+                      setIsProfileModalOpen(true);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-[#5B4DB7] dark:hover:text-purple-300 transition-colors text-left cursor-pointer"
+                  >
+                    <User className="w-4 h-4 text-slate-400" />
+                    <span>My Profile</span>
+                  </button>
+                )}
 
                 {/* 2. Reset Password */}
                 <button
@@ -282,31 +299,35 @@ export const UserDropdown: React.FC<UserDropdownProps> = ({ user, onRoleChange }
                   <span>Reset Password</span>
                 </button>
 
-                {/* 3. Account Settings */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsOpen(false);
-                    navigate('/settings/general');
-                  }}
-                  className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-[#5B4DB7] dark:hover:text-purple-300 transition-colors text-left cursor-pointer"
-                >
-                  <Settings className="w-4 h-4 text-slate-400" />
-                  <span>Account Settings</span>
-                </button>
+                {/* 3. Account Settings (System Administrator only) */}
+                {isSystemAdministrator(authUser) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsOpen(false);
+                      navigate('/settings/general');
+                    }}
+                    className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-[#5B4DB7] dark:hover:text-purple-300 transition-colors text-left cursor-pointer"
+                  >
+                    <Settings className="w-4 h-4 text-slate-400" />
+                    <span>Account Settings</span>
+                  </button>
+                )}
 
                 {/* 4. Activity Log */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsOpen(false);
-                    setIsProfileModalOpen(true);
-                  }}
-                  className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-[#5B4DB7] dark:hover:text-purple-300 transition-colors text-left cursor-pointer"
-                >
-                  <Activity className="w-4 h-4 text-slate-400" />
-                  <span>Activity Log</span>
-                </button>
+                {!isCollegePortal && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsOpen(false);
+                      setIsProfileModalOpen(true);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-[#5B4DB7] dark:hover:text-purple-300 transition-colors text-left cursor-pointer"
+                  >
+                    <Activity className="w-4 h-4 text-slate-400" />
+                    <span>Activity Log</span>
+                  </button>
+                )}
 
                 {/* Role Switcher for previewing RBAC */}
                 {onRoleChange && (

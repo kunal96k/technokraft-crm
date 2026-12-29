@@ -20,6 +20,8 @@ import { DeliveryProjectRecord, ProjectPriority, ProjectStatus } from '../../typ
 import { EmployeeSelect } from '../common/EmployeeSelect';
 import { EmployeeAvatar } from '../common/EmployeeAvatar';
 import { updateProject } from '../../services/projectService';
+import { useAuth } from '../../context/AuthContext';
+import { canViewProjectBudget } from '../../utils/securityUtils';
 
 interface EditProjectModalProps {
   isOpen: boolean;
@@ -34,6 +36,8 @@ export const EditProjectModal: React.FC<EditProjectModalProps> = ({
   project,
   onUpdated,
 }) => {
+  const { user: authUser } = useAuth();
+  const canEditBudget = canViewProjectBudget(authUser);
   const [name, setName] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [clientName, setClientName] = useState('');
@@ -123,7 +127,7 @@ export const EditProjectModal: React.FC<EditProjectModalProps> = ({
         serviceType,
         status,
         priority,
-        budget: budget ? parseFloat(budget) : 0,
+        ...(canEditBudget ? { budget: budget ? parseFloat(budget) : 0 } : {}),
         startDate: startDate || undefined,
         targetDate: targetDate || undefined,
         projectManagerId: projectManagerId || undefined,
@@ -205,7 +209,7 @@ export const EditProjectModal: React.FC<EditProjectModalProps> = ({
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. TirthaPurohit Puja Booking - Web Development"
+                  placeholder="Enter project name"
                   className="w-full px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]"
                 />
               </div>
@@ -234,7 +238,7 @@ export const EditProjectModal: React.FC<EditProjectModalProps> = ({
                   type="text"
                   value={clientName}
                   onChange={(e) => setClientName(e.target.value)}
-                  placeholder="e.g. John Doe"
+                  placeholder="Enter client contact name"
                   className="w-full px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]"
                 />
               </div>
@@ -248,7 +252,7 @@ export const EditProjectModal: React.FC<EditProjectModalProps> = ({
                   type="email"
                   value={clientEmail}
                   onChange={(e) => setClientEmail(e.target.value)}
-                  placeholder="client@company.com"
+                  placeholder="Enter client email address"
                   className="w-full px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]"
                 />
               </div>
@@ -262,7 +266,7 @@ export const EditProjectModal: React.FC<EditProjectModalProps> = ({
                   type="text"
                   value={clientPhone}
                   onChange={(e) => setClientPhone(e.target.value)}
-                  placeholder="+91 98765 43210"
+                  placeholder="Enter client phone number"
                   className="w-full px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]"
                 />
               </div>
@@ -328,26 +332,28 @@ export const EditProjectModal: React.FC<EditProjectModalProps> = ({
                 </select>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1">
-                  <IndianRupee className="w-3.5 h-3.5 text-slate-400" />
-                  <span>Budget Amount (₹ INR)</span>
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs select-none">
-                    ₹
-                  </span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    value={budget}
-                    onChange={(e) => setBudget(e.target.value)}
-                    placeholder="0.00"
-                    className="w-full pl-7 pr-3.5 py-2 text-xs font-medium rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]"
-                  />
+              {canEditBudget && (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1">
+                    <IndianRupee className="w-3.5 h-3.5 text-slate-400" />
+                    <span>Budget Amount (₹ INR)</span>
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs select-none">
+                      ₹
+                    </span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={budget}
+                      onChange={(e) => setBudget(e.target.value)}
+                      placeholder="0.00"
+                      className="w-full pl-7 pr-3.5 py-2 text-xs font-medium rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]"
+                    />
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1">

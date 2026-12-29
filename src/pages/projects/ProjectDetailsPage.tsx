@@ -49,8 +49,14 @@ import { TaskDetailsModal } from '../../components/projects/TaskDetailsModal';
 import { EditProjectModal } from '../../components/projects/EditProjectModal';
 import { EmployeeAvatar } from '../../components/common/EmployeeAvatar';
 import { EmployeeSelect } from '../../components/common/EmployeeSelect';
+import { PaymentLedgerPanel } from '../../components/payments/PaymentLedgerPanel';
+import { useAuth } from '../../context/AuthContext';
+import { canManagePayments, canViewProjectBudget } from '../../utils/securityUtils';
 
 export const ProjectDetailsPage: React.FC = () => {
+  const { user: authUser } = useAuth();
+  const canSeeProjectBudget = canViewProjectBudget(authUser);
+  const canSeePaymentsTab = canSeeProjectBudget || canManagePayments(authUser);
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
@@ -61,7 +67,7 @@ export const ProjectDetailsPage: React.FC = () => {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'tasks' | 'team' | 'overview'>('tasks');
+  const [activeTab, setActiveTab] = useState<'tasks' | 'team' | 'overview' | 'payments'>('tasks');
 
   // Modals
   const [isEditProjectOpen, setIsEditProjectOpen] = useState(false);
@@ -495,6 +501,21 @@ export const ProjectDetailsPage: React.FC = () => {
           <FileText className="w-4 h-4" />
           <span>Architecture & Brief</span>
         </button>
+
+        {canSeePaymentsTab && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('payments')}
+            className={`pb-3 flex items-center gap-2 border-b-2 transition-colors cursor-pointer ${
+              activeTab === 'payments'
+                ? 'border-[#5B4DB7] text-[#5B4DB7] dark:text-purple-300'
+                : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+            }`}
+          >
+            <IndianRupee className="w-4 h-4" />
+            <span>Payments & Installments</span>
+          </button>
+        )}
       </div>
 
       {/* TAB CONTENT: TASKS */}
@@ -765,16 +786,18 @@ export const ProjectDetailsPage: React.FC = () => {
               <span>Project Metadata & Commercials</span>
             </h3>
             <div className="space-y-2 text-xs">
-              <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800">
-                <span className="text-slate-500 flex items-center gap-1">
-                  <IndianRupee className="w-3.5 h-3.5 text-slate-400" />
-                  <span>Contract / Budget Value:</span>
-                </span>
-                <span className="font-bold text-slate-900 dark:text-white flex items-center gap-0.5 font-mono">
-                  <IndianRupee className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
-                  <span>{project.budget ? project.budget.toLocaleString('en-IN') : '0'}</span>
-                </span>
-              </div>
+              {canSeeProjectBudget && (
+                <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800">
+                  <span className="text-slate-500 flex items-center gap-1">
+                    <IndianRupee className="w-3.5 h-3.5 text-slate-400" />
+                    <span>Contract / Budget Value:</span>
+                  </span>
+                  <span className="font-bold text-slate-900 dark:text-white flex items-center gap-0.5 font-mono">
+                    <IndianRupee className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+                    <span>{project.budget ? project.budget.toLocaleString('en-IN') : '0'}</span>
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
                 <span className="text-slate-500">Start Date:</span>
                 <span className="font-semibold text-slate-800 dark:text-slate-200">
@@ -796,6 +819,29 @@ export const ProjectDetailsPage: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* TAB CONTENT: PAYMENTS */}
+      {activeTab === 'payments' && canSeePaymentsTab && (
+        <PaymentLedgerPanel
+          projectId={project.id}
+          opportunityId={project.opportunityId}
+          embedded
+          seedContext={{
+            title: project.name,
+            companyName: project.companyName,
+            contactName: project.clientName,
+            contactEmail: project.clientEmail,
+            contactPhone: project.clientPhone,
+            opportunityCode: project.opportunityCode,
+            projectCode: project.projectCode,
+            serviceType: project.serviceType,
+            projectManagerId: project.projectManagerId,
+            projectManagerName: project.projectManagerName,
+            quotedAmount: project.budget,
+            finalAgreedAmount: project.budget,
+          }}
+        />
       )}
 
       {/* MODAL: ASSIGN TEAM MEMBER */}

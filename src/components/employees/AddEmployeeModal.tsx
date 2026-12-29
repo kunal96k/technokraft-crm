@@ -36,6 +36,13 @@ import {
   EMPLOYEE_ROLES,
 } from '../../types/employees';
 import {
+  ACADEMIC_YEAR_OPTIONS,
+  WORK_MODE_OPTIONS,
+  CollegeOptionDTO,
+  StudentAffiliationType,
+} from '../../types/college';
+import { fetchCollegeOptions } from '../../services/collegeService';
+import {
   getAllDepartments,
   getAllRoles,
   saveCustomDepartment,
@@ -44,7 +51,8 @@ import {
   saveCustomAccessRole,
 } from '../../utils/customEmployeeFields';
 import { EmployeeSelect } from '../common/EmployeeSelect';
-import { isSuperAdminRecord, isSuperiorSuperAdmin } from '../../utils/securityUtils';
+import { CollegeSearchSelect } from '../common/CollegeSearchSelect';
+import { isSuperAdminRecord, isSuperiorSuperAdmin, isSystemAdministrator } from '../../utils/securityUtils';
 import { useAuth } from '../../context/AuthContext';
 
 export const SIDEBAR_MODULE_OPTIONS = [
@@ -55,14 +63,23 @@ export const SIDEBAR_MODULE_OPTIONS = [
   { id: 'opportunities', label: 'Sales Opportunities', desc: 'Deal pipeline stages, revenue forecasting & commercial proposal quotes', defaultFor: ['Admin', 'Manager', 'Sales Manager', 'Sales Executive', 'Business Analyst', 'Project Manager', 'Tech Lead / Solutions Architect'] },
   { id: 'communication', label: 'Communication Hub', desc: 'Corporate email dispatch, WhatsApp messaging & call logging', defaultFor: ['Admin', 'Manager', 'Sales Manager', 'Sales Executive', 'Project Manager'] },
   { id: 'reports', label: 'Performance & Reports', desc: 'Executive KPI reporting & conversion funnel analytics', defaultFor: ['Admin', 'Manager', 'Sales Manager', 'Project Manager'] },
-  { id: 'employees', label: 'Employee Administration', desc: 'Team member directory, attendance records & audits', defaultFor: ['Admin', 'Manager', 'Sales Manager'] },
-  { id: 'settings', label: 'System Settings', desc: 'System configuration, pipeline stages & master parameters', defaultFor: ['Admin'] },
+  { id: 'employees', label: 'Attendance & Company Calendar', desc: 'Attendance logs & holiday calendar (Employee List & Audit Logs require System Administrator role)', defaultFor: ['Admin', 'Manager', 'Sales Manager'] },
+  { id: 'colleges', label: 'Colleges & Authorities (System Admin Only)', desc: 'Restricted exclusively to the System Administrator role (manage colleges & college logins)', defaultFor: ['System Administrator'] },
+  { id: 'settings', label: 'System Settings (System Admin Only)', desc: 'Restricted exclusively to the System Administrator role (not available to Super Admin)', defaultFor: ['System Administrator'] },
+  { id: 'project-budget', label: 'All Projects Amount / Budget', desc: 'Confidential: show ₹ budget badge & contract value in All Projects (Super Admin always has access)', defaultFor: [] },
 ];
 
 export const getDefaultModulesForRole = (role: string): string[] => {
   const normRole = (role || '').trim().toLowerCase();
+  if (
+    normRole === 'system administrator' ||
+    normRole === 'system admin' ||
+    normRole === 'systemadministrator'
+  ) {
+    return ['dashboard', 'leads', 'communication', 'follow-ups', 'opportunities', 'projects', 'reports', 'employees', 'colleges', 'settings'];
+  }
   if (normRole.includes('admin') || normRole.includes('super admin')) {
-    return ['dashboard', 'leads', 'communication', 'follow-ups', 'opportunities', 'projects', 'reports', 'employees', 'settings'];
+    return ['dashboard', 'leads', 'communication', 'follow-ups', 'opportunities', 'projects', 'reports', 'employees'];
   }
   if (normRole.includes('project manager')) {
     return ['dashboard', 'projects', 'follow-ups', 'opportunities', 'communication', 'reports'];
@@ -123,8 +140,14 @@ const getInitialFormValues = (emp?: Employee | null) => {
       department: 'Sales',
       role: 'Sales Executive',
       reportingManager: '',
-      employmentType: 'Full Time' as EmploymentType,
+      employmentType: 'Intern' as EmploymentType,
+      studentType: 'INTERNAL' as StudentAffiliationType,
+      collegeId: undefined as number | undefined,
+      collegeName: 'TechnoKraft Services / Training',
+      academicYear: '',
+      workMode: 'Onsite',
       joiningDate: new Date().toISOString().split('T')[0],
+      internshipEndDate: '',
       status: 'Active' as EmployeeStatus,
       crmAccess: true,
       accessRole: 'Sales Executive' as CrmAccessRole,
@@ -132,12 +155,12 @@ const getInitialFormValues = (emp?: Employee | null) => {
       username: '',
       forcePasswordReset: true,
       isAccountLocked: false,
-      monthlyRevenue: 800000,
-      monthlyLeads: 40,
-      monthlyCalls: 80,
-      monthlyFollowUps: 35,
-      monthlyProposals: 6,
-      monthlyWonDeals: 3,
+      monthlyRevenue: 0,
+      monthlyLeads: 0,
+      monthlyCalls: 0,
+      monthlyFollowUps: 0,
+      monthlyProposals: 0,
+      monthlyWonDeals: 0,
       shiftStartTime: DEFAULT_SHIFT_START_INPUT,
       shiftEndTime: DEFAULT_SHIFT_END_INPUT,
     };
@@ -169,8 +192,14 @@ const getInitialFormValues = (emp?: Employee | null) => {
     department: emp.department || (isSuper ? 'Executive Management' : 'Sales'),
     role: emp.role || (isSuper ? 'System Administrator' : 'Sales Executive'),
     reportingManager: emp.reportingManager || '',
-    employmentType: (emp.employmentType || 'Full Time') as EmploymentType,
+    employmentType: (emp.employmentType || 'Intern') as EmploymentType,
+    studentType: ((emp.studentType || 'INTERNAL').toUpperCase() === 'EXTERNAL' ? 'EXTERNAL' : 'INTERNAL') as StudentAffiliationType,
+    collegeId: emp.collegeId,
+    collegeName: emp.collegeName || 'TechnoKraft Services / Training',
+    academicYear: emp.academicYear || '',
+    workMode: emp.workMode || 'Onsite',
     joiningDate: cleanJoinDate,
+    internshipEndDate: cleanDateForInput(emp.internshipEndDate),
     status: (isSuper ? 'Active' : (emp.status || 'Active')) as EmployeeStatus,
     crmAccess: isSuper ? true : (emp.crmAccess ?? true),
     accessRole: empAccessRole,
@@ -181,12 +210,12 @@ const getInitialFormValues = (emp?: Employee | null) => {
     username: emp.username || (emp.email ? emp.email.split('@')[0] : ''),
     forcePasswordReset: emp.forcePasswordReset ?? false,
     isAccountLocked: emp.isAccountLocked ?? false,
-    monthlyRevenue: emp.targets?.monthlyRevenueTarget ?? 800000,
-    monthlyLeads: emp.targets?.monthlyLeadTarget ?? 40,
-    monthlyCalls: emp.targets?.monthlyCallTarget ?? 80,
-    monthlyFollowUps: emp.targets?.monthlyFollowUpTarget ?? 35,
-    monthlyProposals: emp.targets?.monthlyProposalTarget ?? 6,
-    monthlyWonDeals: emp.targets?.monthlyWonDealTarget ?? 3,
+    monthlyRevenue: emp.targets?.monthlyRevenueTarget ?? 0,
+    monthlyLeads: emp.targets?.monthlyLeadTarget ?? 0,
+    monthlyCalls: emp.targets?.monthlyCallTarget ?? 0,
+    monthlyFollowUps: emp.targets?.monthlyFollowUpTarget ?? 0,
+    monthlyProposals: emp.targets?.monthlyProposalTarget ?? 0,
+    monthlyWonDeals: emp.targets?.monthlyWonDealTarget ?? 0,
     shiftStartTime: toInputTime(emp.shiftStartTime, DEFAULT_SHIFT_START_INPUT),
     shiftEndTime: toInputTime(emp.shiftEndTime, DEFAULT_SHIFT_END_INPUT),
   };
@@ -201,6 +230,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
   const { user } = useAuth();
   const isEditing = !!initialEmployee;
   const isSuperiorCaller = isSuperiorSuperAdmin(user);
+  const isSysAdminCaller = isSystemAdministrator(user);
   const isSuperiorTarget = isSuperiorSuperAdmin(initialEmployee);
   const initialValues = useMemo(() => getInitialFormValues(initialEmployee), [initialEmployee]);
 
@@ -219,7 +249,14 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
   const [role, setRole] = useState<EmployeeRole | string>(initialValues.role);
   const [reportingManager, setReportingManager] = useState(initialValues.reportingManager);
   const [employmentType, setEmploymentType] = useState<EmploymentType>(initialValues.employmentType);
+  const [studentType, setStudentType] = useState<StudentAffiliationType>(initialValues.studentType);
+  const [collegeId, setCollegeId] = useState<number | undefined>(initialValues.collegeId);
+  const [collegeName, setCollegeName] = useState<string>(initialValues.collegeName);
+  const [academicYear, setAcademicYear] = useState<string>(initialValues.academicYear);
+  const [workMode, setWorkMode] = useState<string>(initialValues.workMode);
   const [joiningDate, setJoiningDate] = useState(initialValues.joiningDate);
+  const [internshipEndDate, setInternshipEndDate] = useState(initialValues.internshipEndDate);
+  const [collegeOptions, setCollegeOptions] = useState<CollegeOptionDTO[]>([]);
   const [status, setStatus] = useState<EmployeeStatus>(initialValues.status);
   const [shiftStartTime, setShiftStartTime] = useState(initialValues.shiftStartTime);
   const [shiftEndTime, setShiftEndTime] = useState(initialValues.shiftEndTime);
@@ -287,6 +324,12 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
     setMonthlyFollowUps(values.monthlyFollowUps);
     setMonthlyProposals(values.monthlyProposals);
     setMonthlyWonDeals(values.monthlyWonDeals);
+    setStudentType(values.studentType);
+    setCollegeId(values.collegeId);
+    setCollegeName(values.collegeName);
+    setAcademicYear(values.academicYear);
+    setWorkMode(values.workMode);
+    setInternshipEndDate(values.internshipEndDate);
     setIsOtherDepartment(false);
     setCustomDepartment('');
     setIsOtherRole(false);
@@ -297,6 +340,18 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
     setIsSubmitting(false);
     setServerError('');
   }, [initialEmployee, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    fetchCollegeOptions({ includeInternal: true, limit: 50 }).then((opts) => {
+      setCollegeOptions(opts);
+      const defaultInternal = opts.find((c) => c.isInternalDefault);
+      if (studentType === 'INTERNAL' && !collegeId && defaultInternal) {
+        setCollegeId(defaultInternal.id);
+        setCollegeName(defaultInternal.collegeName);
+      }
+    });
+  }, [isOpen]);
 
   // Dynamic dropdown options combining defaults + previously saved custom entries + initial employee
   const departmentOptions = useMemo(() => {
@@ -420,6 +475,18 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
 
     const fullName = `${firstName.trim()} ${lastName.trim()}`.trim();
     const initials = `${firstName[0] || ''}${lastName[0] || ''}`.toUpperCase();
+    const sysAdminTarget =
+      isSuperiorSuperAdmin(initialEmployee) ||
+      isSystemAdministrator({ role: finalRole, accessRole: finalAccessRole });
+    const sanitizedAllowedModules = sysAdminTarget
+      ? allowedModules
+      : allowedModules.filter((m) => m !== 'settings' && m !== 'colleges');
+
+    const externalColleges = collegeOptions.filter((c) => !c.isInternalDefault);
+    if (studentType === 'EXTERNAL' && !collegeId && externalColleges.length > 0) {
+      setServerError('Please select the external partner college / institute.');
+      return;
+    }
 
     const employeeData: Partial<Employee> = {
       firstName: firstName.trim(),
@@ -436,11 +503,21 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
       role: finalRole,
       reportingManager: typeof reportingManager === 'string' ? reportingManager : (reportingManager as any)?.target?.value || '',
       employmentType,
+      studentType,
+      collegeId: studentType === 'EXTERNAL'
+        ? collegeId
+        : (collegeOptions.find((c) => c.isInternalDefault)?.id ?? collegeId),
+      collegeName: studentType === 'EXTERNAL'
+        ? (collegeOptions.find((c) => c.id === collegeId)?.collegeName || collegeName)
+        : (collegeOptions.find((c) => c.isInternalDefault)?.collegeName || 'TechnoKraft Services / Training'),
+      academicYear: academicYear.trim() || undefined,
+      workMode: workMode.trim() || undefined,
       joiningDate,
+      internshipEndDate: internshipEndDate || undefined,
       status,
       crmAccess,
       accessRole: finalAccessRole as CrmAccessRole,
-      allowedModules,
+      allowedModules: sanitizedAllowedModules,
       username: username.trim() || undefined,
       password: password.trim() || undefined,
       forcePasswordReset,
@@ -485,32 +562,52 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
     }
   };
 
+  const effectiveTargetRole = isOtherRole ? customRole : role;
+  const effectiveTargetAccessRole = isOtherAccessRole ? customAccessRole : accessRole;
+  const isTargetSystemAdministrator =
+    isSuperiorTarget ||
+    isSystemAdministrator({
+      role: effectiveTargetRole,
+      accessRole: effectiveTargetAccessRole,
+    });
+
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
-      <div className="relative w-full max-w-3xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden my-auto max-h-[90vh] flex flex-col">
-        {/* Modal Header */}
-        <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
-          <div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              {isEditing ? 'Edit Employee Profile' : 'Add New Employee'}
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {isEditing
-                ? `Update company information, CRM permissions and monthly targets for ${initialEmployee?.name || (firstName ? `${firstName} ${lastName}`.trim() : 'employee')}`
-                : 'Onboard a new employee to TechnoKraft CRM system and configure initial quotas'}
-            </p>
+    <div
+      className="fixed inset-0 z-[70] w-screen h-screen bg-white dark:bg-slate-900 flex flex-col overflow-hidden animate-in fade-in duration-150"
+      role="dialog"
+      aria-modal="true"
+      aria-label={isEditing ? 'Edit Employee Profile' : 'Add New Employee'}
+    >
+      <div className="relative w-full h-full bg-white dark:bg-slate-900 flex flex-col overflow-hidden">
+        {/* Full-Screen Modal Header */}
+        <div className="px-4 sm:px-8 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/90 shrink-0">
+          <div className="max-w-7xl mx-auto w-full flex items-center justify-between gap-4">
+            <div>
+              <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                {isEditing ? 'Edit Employee Profile' : 'Add New Employee'}
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                {isEditing
+                  ? `Update company information, CRM permissions and monthly targets for ${initialEmployee?.name || (firstName ? `${firstName} ${lastName}`.trim() : 'employee')}`
+                  : 'Onboard a new employee to TechnoKraft CRM system and configure initial quotas'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              title="Close"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 shadow-2xs cursor-pointer transition-colors shrink-0"
+            >
+              <X className="w-4 h-4" />
+              <span>Close</span>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
         </div>
 
         {/* Modal Body Form */}
-        <form id="add-employee-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+        <form id="add-employee-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-4 sm:px-8 py-6">
+          <div className="max-w-7xl mx-auto w-full space-y-6">
           {serverError && (
             <div className="p-3.5 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 rounded-xl flex items-start gap-3 text-rose-700 dark:text-rose-300 text-xs animate-in fade-in">
               <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 mt-0.5 shrink-0" />
@@ -536,7 +633,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
               <span>1. Personal Information</span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   First Name *
@@ -562,7 +659,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                   value={lastName}
                   onChange={(e) => setLastName(e.target.value)}
                   onBlur={handleNameBlur}
-                  placeholder="Enter employee last name (e.g. Patil)"
+                  placeholder="Enter employee last name"
                   className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none"
                 />
               </div>
@@ -576,7 +673,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                   required
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="Enter phone number (e.g. +91 98230 45612)"
+                  placeholder="Enter phone number"
                   className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none font-mono"
                 />
               </div>
@@ -594,7 +691,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                       setCompanyEmail(personalEmail.trim());
                     }
                   }}
-                  placeholder="Enter personal email (e.g. name@gmail.com)"
+                  placeholder="Enter personal email address"
                   className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none"
                 />
                 <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
@@ -638,7 +735,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
               <span>2. Company & Organizational Data</span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Employee ID Code *
@@ -648,12 +745,12 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                   required
                   value={employeeCode}
                   onChange={(e) => setEmployeeCode(e.target.value)}
-                  placeholder="Enter employee code (e.g. EMP-0012)"
+                  placeholder="Enter employee code"
                   className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none font-mono"
                 />
               </div>
 
-              <div className="sm:col-span-2">
+              <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Company Work Email *
                 </label>
@@ -798,10 +895,118 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                   onChange={(e) => setEmploymentType(e.target.value as any)}
                   className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none"
                 >
+                  <option value="Intern">Intern</option>
                   <option value="Full Time">Full Time</option>
                   <option value="Part Time">Part Time</option>
                   <option value="Contract">Contract</option>
-                  <option value="Intern">Intern</option>
+                </select>
+              </div>
+
+              {/* Affiliation: Internal vs External */}
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Affiliation Category *
+                </label>
+                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStudentType('INTERNAL');
+                      const internalOpt = collegeOptions.find((c) => c.isInternalDefault);
+                      setCollegeId(internalOpt?.id);
+                      setCollegeName(internalOpt?.collegeName || 'TechnoKraft Services / Training');
+                    }}
+                    className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                      studentType === 'INTERNAL'
+                        ? 'bg-white dark:bg-slate-900 text-[#5B4DB7] dark:text-purple-300 shadow-2xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    Internal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStudentType('EXTERNAL');
+                      if (collegeId && collegeOptions.find((c) => c.id === collegeId)?.isInternalDefault) {
+                        setCollegeId(undefined);
+                        setCollegeName('');
+                      }
+                    }}
+                    className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                      studentType === 'EXTERNAL'
+                        ? 'bg-white dark:bg-slate-900 text-[#5B4DB7] dark:text-purple-300 shadow-2xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    External
+                  </button>
+                </div>
+              </div>
+
+              {/* Institute / College Selector */}
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {studentType === 'EXTERNAL' ? 'Partner College / Institute *' : 'Training Institute *'}
+                </label>
+                {studentType === 'INTERNAL' ? (
+                  <input
+                    type="text"
+                    readOnly
+                    value={collegeOptions.find((c) => c.isInternalDefault)?.collegeName || collegeName || 'TechnoKraft Services / Training'}
+                    className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3 py-2 text-slate-700 dark:text-slate-200 font-medium cursor-not-allowed"
+                  />
+                ) : (
+                  <CollegeSearchSelect
+                    value={collegeId ?? ''}
+                    includeInternal={false}
+                    required
+                    allowClear={false}
+                    initialLabel={collegeName}
+                    placeholder="Search partner college by name, code, or city..."
+                    onChange={(pickedId, opt) => {
+                      setCollegeId(pickedId);
+                      setCollegeName(opt?.collegeName || '');
+                    }}
+                  />
+                )}
+              </div>
+
+              {/* Academic Year */}
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Year {employmentType === 'Intern' ? '*' : ''}
+                </label>
+                <select
+                  value={academicYear}
+                  required={employmentType === 'Intern'}
+                  onChange={(e) => setAcademicYear(e.target.value)}
+                  className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none"
+                >
+                  <option value="">Select Year</option>
+                  {ACADEMIC_YEAR_OPTIONS.map((yr) => (
+                    <option key={yr} value={yr}>
+                      {yr}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Work Mode */}
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Work Mode
+                </label>
+                <select
+                  value={workMode}
+                  onChange={(e) => setWorkMode(e.target.value)}
+                  className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none"
+                >
+                  {WORK_MODE_OPTIONS.map((wm) => (
+                    <option key={wm} value={wm}>
+                      {wm}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -813,6 +1018,18 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                   type="date"
                   value={joiningDate}
                   onChange={(e) => setJoiningDate(e.target.value)}
+                  className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Internship End Date (Optional)
+                </label>
+                <input
+                  type="date"
+                  value={internshipEndDate}
+                  onChange={(e) => setInternshipEndDate(e.target.value)}
                   className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none"
                 />
               </div>
@@ -925,7 +1142,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
             </div>
 
             {crmAccess && (
-              <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 <div>
                   <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                     Assigned CRM Access Role *
@@ -956,10 +1173,13 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                     ) : (
                       <>
                         <optgroup label="Management & Administration">
+                          {(isSuperiorCaller || isSysAdminCaller) && (
+                            <option value="System Administrator">System Administrator (Employee List, Audit Logs &amp; Settings)</option>
+                          )}
                           {isSuperiorCaller && (
                             <option value="Super Admin">Super Admin</option>
                           )}
-                          <option value="Admin">Admin (Full System Access)</option>
+                          <option value="Admin">Admin (Management Access)</option>
                           <option value="Manager">Manager (General / Operations)</option>
                           <option value="Sales Manager">Sales Manager</option>
                           <option value="Project Manager">Project Manager / Delivery Lead</option>
@@ -980,7 +1200,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                         {customAccessRoles.filter(
                           (cr) =>
                             ![
-                              'Super Admin', 'Admin', 'Manager', 'Sales Manager', 'Project Manager',
+                              'System Administrator', 'Super Admin', 'Admin', 'Manager', 'Sales Manager', 'Project Manager',
                               'Software Developer', 'DevOps / AWS Cloud Engineer', 'Tech Lead / Solutions Architect',
                               'QA / Test Automation Engineer', 'UI/UX Designer', 'Technical Intern',
                               'Sales Executive', 'Business Analyst', 'Employee'
@@ -991,7 +1211,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                                 .filter(
                                   (cr) =>
                                     ![
-                                      'Super Admin', 'Admin', 'Manager', 'Sales Manager', 'Project Manager',
+                                      'System Administrator', 'Super Admin', 'Admin', 'Manager', 'Sales Manager', 'Project Manager',
                                       'Software Developer', 'DevOps / AWS Cloud Engineer', 'Tech Lead / Solutions Architect',
                                       'QA / Test Automation Engineer', 'UI/UX Designer', 'Technical Intern',
                                       'Sales Executive', 'Business Analyst', 'Employee'
@@ -1054,7 +1274,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                 </div>
 
                 {/* Password field */}
-                <div className="sm:col-span-2 space-y-1">
+                <div className="space-y-1">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
                       {isEditing ? 'Change Login Password (Optional)' : 'Initial Password (Optional)'}
@@ -1088,7 +1308,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                 </div>
 
                 {/* Sidebar Navigation Link Access Configuration */}
-                <div className="sm:col-span-2 pt-3 border-t border-slate-200/80 dark:border-slate-800 space-y-2.5">
+                <div className="sm:col-span-2 lg:col-span-3 pt-3 border-t border-slate-200/80 dark:border-slate-800 space-y-2.5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-2">
@@ -1107,14 +1327,26 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                     <div className="flex items-center gap-1.5 self-start sm:self-auto">
                       <button
                         type="button"
-                        onClick={() => setAllowedModules(SIDEBAR_MODULE_OPTIONS.map((m) => m.id))}
+                        onClick={() =>
+                          setAllowedModules(
+                            SIDEBAR_MODULE_OPTIONS.filter(
+                              (m) => m.id !== 'project-budget' && ((m.id !== 'settings' && m.id !== 'colleges') || isTargetSystemAdministrator)
+                            ).map((m) => m.id)
+                          )
+                        }
                         className="px-2 py-1 text-[10.5px] font-medium rounded-md bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 hover:bg-purple-100 transition-colors cursor-pointer"
                       >
                         All Links
                       </button>
                       <button
                         type="button"
-                        onClick={() => setAllowedModules(getDefaultModulesForRole(accessRole))}
+                        onClick={() =>
+                          setAllowedModules(
+                            getDefaultModulesForRole(
+                              isTargetSystemAdministrator ? 'System Administrator' : effectiveTargetAccessRole
+                            )
+                          )
+                        }
                         className="px-2 py-1 text-[10.5px] font-medium rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 transition-colors cursor-pointer"
                       >
                         Role Default
@@ -1129,25 +1361,31 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
                     {SIDEBAR_MODULE_OPTIONS.map((mod) => {
-                      const isChecked = allowedModules.includes(mod.id);
+                      const isLockedSystemAdminOnly = (mod.id === 'settings' || mod.id === 'colleges') && !isTargetSystemAdministrator;
+                      const isChecked = !isLockedSystemAdminOnly && allowedModules.includes(mod.id);
                       return (
                         <div
                           key={mod.id}
                           onClick={() => {
+                            if (isLockedSystemAdminOnly) return;
                             setAllowedModules((prev) =>
                               prev.includes(mod.id) ? prev.filter((id) => id !== mod.id) : [...prev, mod.id]
                             );
                           }}
-                          className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-start gap-2.5 select-none ${isChecked
-                              ? 'bg-purple-50/60 dark:bg-purple-950/30 border-purple-300 dark:border-purple-800'
-                              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 opacity-60 hover:opacity-100'
+                          title={isLockedSystemAdminOnly ? `${mod.label} is strictly restricted to System Administrator role only` : undefined}
+                          className={`p-2.5 rounded-xl border transition-all flex items-start gap-2.5 select-none ${isLockedSystemAdminOnly
+                              ? 'bg-slate-50 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 opacity-55 cursor-not-allowed'
+                              : isChecked
+                                ? 'bg-purple-50/60 dark:bg-purple-950/30 border-purple-300 dark:border-purple-800 cursor-pointer'
+                                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 opacity-65 hover:opacity-100 cursor-pointer'
                             }`}
                         >
                           <input
                             type="checkbox"
                             checked={isChecked}
+                            disabled={isLockedSystemAdminOnly}
                             onChange={() => { }}
                             className="mt-0.5 rounded border-slate-300 dark:border-slate-600 text-purple-600 focus:ring-purple-500 cursor-pointer pointer-events-none"
                           />
@@ -1157,12 +1395,14 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                                 {mod.label}
                               </span>
                               <span
-                                className={`text-[10px] font-semibold px-1.5 py-0.2 rounded ${isChecked
-                                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                                    : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                                className={`text-[10px] font-semibold px-1.5 py-0.2 rounded shrink-0 ${isLockedSystemAdminOnly
+                                    ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300'
+                                    : isChecked
+                                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                                      : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
                                   }`}
                               >
-                                {isChecked ? 'Has Access' : 'No Access'}
+                                {isLockedSystemAdminOnly ? 'SysAdmin Only' : isChecked ? 'Has Access' : 'No Access'}
                               </span>
                             </div>
                             <p className="text-[10px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
@@ -1176,7 +1416,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                 </div>
 
                 {/* Additional Access Flags */}
-                <div className="sm:col-span-2 pt-2 border-t border-slate-200/60 dark:border-slate-800/80 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="sm:col-span-2 lg:col-span-3 pt-2 border-t border-slate-200/60 dark:border-slate-800/80 grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className="flex items-start gap-2.5 cursor-pointer">
                     <input
                       type="checkbox"
@@ -1227,7 +1467,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Monthly Revenue Quota (₹)
@@ -1236,8 +1476,8 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                   type="number"
                   value={monthlyRevenue}
                   onChange={(e) => setMonthlyRevenue(Number(e.target.value))}
-                  placeholder="Enter revenue target (e.g. 800000)"
-                  step="50000"
+                  placeholder="0.00"
+                  step="500"
                   className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none font-mono"
                 />
               </div>
@@ -1308,10 +1548,12 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
               </div>
             </div>
           </div>
+          </div>
         </form>
 
         {/* Fixed Pinned Bottom Actions */}
-        <div className="p-4 sm:px-6 sm:py-3.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3 shrink-0 bg-slate-50/90 dark:bg-slate-900/95 backdrop-blur-xs">
+        <div className="px-4 sm:px-8 py-3.5 border-t border-slate-200 dark:border-slate-800 shrink-0 bg-slate-50/90 dark:bg-slate-900/95 backdrop-blur-xs">
+          <div className="max-w-7xl mx-auto w-full flex items-center justify-end gap-3">
           <button
             type="button"
             onClick={onClose}
@@ -1338,6 +1580,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
               </>
             )}
           </button>
+          </div>
         </div>
       </div>
     </div>

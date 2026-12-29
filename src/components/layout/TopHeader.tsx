@@ -23,6 +23,8 @@ import { UserProfile, UserRole } from '../../types/navigation';
 import { BrandLogo } from '../common/BrandLogo';
 import { useTheme } from '../../context/ThemeContext';
 import { useToast } from '../../context/ToastContext';
+import { useAuth } from '../../context/AuthContext';
+import { isCollegePortalUser } from '../../utils/securityUtils';
 
 interface TopHeaderProps {
   onToggleMobileSidebar: () => void;
@@ -43,6 +45,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   const [comingSoonModal, setComingSoonModal] = useState<'messages' | 'apps' | null>(null);
   const { resolvedTheme, setTheme } = useTheme();
   const { toast } = useToast();
+  const { user: authUser } = useAuth();
+  const isCollegePortal = isCollegePortalUser(authUser);
 
   const handleOpenTeamMessages = () => {
     setComingSoonModal('messages');
@@ -66,9 +70,10 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     return () => window.removeEventListener('keydown', handleEsc);
   }, [comingSoonModal]);
 
-  // Global Ctrl+K / Cmd+K listener
+  // Global Ctrl+K / Cmd+K listener (disabled for College Portal sessions)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (isCollegePortal) return;
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
         e.preventDefault();
         setIsSearchModalOpen((prev) => !prev);
@@ -76,7 +81,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [isCollegePortal]);
 
   return (
     <>
@@ -102,46 +107,67 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             <BrandLogo collapsed={true} theme={resolvedTheme === 'Dark' ? 'dark' : 'light'} />
           </div>
 
-          {/* Global Search Input (Desktop & Tablet) */}
-          <div className="hidden sm:flex items-center flex-1 max-w-md lg:max-w-lg relative">
-            <button
-              type="button"
-              onClick={() => setIsSearchModalOpen(true)}
-              aria-label="Search CRM records"
-              className="w-full flex items-center justify-between px-3.5 py-1.5 bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100/80 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-400 dark:text-slate-400 text-left transition-colors group focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]/40 h-9 cursor-pointer"
-            >
-              <span className="flex items-center gap-2.5 truncate">
-                <Search className="w-4 h-4 text-slate-400 dark:text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-200 flex-shrink-0" />
-                <span className="truncate text-slate-500 dark:text-slate-400">
-                  Search leads, companies, contacts, emails...
-                </span>
+          {/* Global Search Input OR College Portal Authority Banner */}
+          {isCollegePortal ? (
+            <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-purple-50 dark:bg-purple-950/40 border border-purple-200/80 dark:border-purple-800/60 min-w-0 max-w-md">
+              <ShieldCheck className="w-4 h-4 text-[#5B4DB7] dark:text-purple-400 shrink-0" />
+              <span className="text-xs font-bold text-[#5B4DB7] dark:text-purple-300 truncate">
+                {authUser?.collegeName || 'College Authority Portal'}
               </span>
-              <kbd className="hidden md:inline-flex items-center px-2 py-0.5 text-[10px] font-medium text-slate-500 dark:text-slate-300 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded shadow-2xs font-mono ml-2 flex-shrink-0">
-                Ctrl + K
-              </kbd>
-            </button>
-          </div>
+              {authUser?.collegeCode && (
+                <span className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 shrink-0">
+                  {authUser.collegeCode}
+                </span>
+              )}
+              <span className="hidden md:inline-flex text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded shrink-0">
+                Read-Only
+              </span>
+            </div>
+          ) : (
+            <div className="hidden sm:flex items-center flex-1 max-w-md lg:max-w-lg relative">
+              <button
+                type="button"
+                onClick={() => setIsSearchModalOpen(true)}
+                aria-label="Search CRM records"
+                className="w-full flex items-center justify-between px-3.5 py-1.5 bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100/80 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-400 dark:text-slate-400 text-left transition-colors group focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]/40 h-9 cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5 truncate">
+                  <Search className="w-4 h-4 text-slate-400 dark:text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-200 flex-shrink-0" />
+                  <span className="truncate text-slate-500 dark:text-slate-400">
+                    Search leads, companies, contacts, emails...
+                  </span>
+                </span>
+                <kbd className="hidden md:inline-flex items-center px-2 py-0.5 text-[10px] font-medium text-slate-500 dark:text-slate-300 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded shadow-2xs font-mono ml-2 flex-shrink-0">
+                  Ctrl + K
+                </kbd>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Right Section: Quick Add + Actions + Notifications + Profile */}
         <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
-          {/* Mobile Search Button (triggers search modal) */}
-          <button
-            type="button"
-            onClick={() => setIsSearchModalOpen(true)}
-            aria-label="Open search"
-            className="sm:hidden p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-          >
-            <Search className="w-5 h-5" />
-          </button>
+          {/* Mobile Search Button (Employee CRM only) */}
+          {!isCollegePortal && (
+            <button
+              type="button"
+              onClick={() => setIsSearchModalOpen(true)}
+              aria-label="Open search"
+              className="sm:hidden p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            >
+              <Search className="w-5 h-5" />
+            </button>
+          )}
 
-          {/* Quick Add Dropdown */}
-          <div className="mr-0.5 sm:mr-1">
-            <QuickAddDropdown />
-          </div>
+          {/* Quick Add Dropdown (Employee CRM only) */}
+          {!isCollegePortal && (
+            <div className="mr-0.5 sm:mr-1">
+              <QuickAddDropdown />
+            </div>
+          )}
 
-          {/* Notifications Dropdown */}
-          <NotificationDropdown />
+          {/* Notifications Dropdown (Employee CRM only) */}
+          {!isCollegePortal && <NotificationDropdown />}
 
           {/* Direct Theme Toggle Button */}
           <button
@@ -158,31 +184,35 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             )}
           </button>
 
-          {/* Communication / Messages Icon (Desktop & Tablet) */}
-          <button
-            type="button"
-            onClick={handleOpenTeamMessages}
-            aria-label="Direct Messages"
-            title="Team Messages (Coming Soon...)"
-            className="hidden sm:flex p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer relative"
-          >
-            <MessageSquare className="w-5 h-5" />
-          </button>
+          {/* Communication / Messages Icon (Employee CRM only) */}
+          {!isCollegePortal && (
+            <button
+              type="button"
+              onClick={handleOpenTeamMessages}
+              aria-label="Direct Messages"
+              title="Team Messages (Coming Soon...)"
+              className="hidden sm:flex p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer relative"
+            >
+              <MessageSquare className="w-5 h-5" />
+            </button>
+          )}
 
-          {/* TechnoKraft CRM Mobile App Download Button */}
-          <button
-            type="button"
-            onClick={handleOpenTechnoKraftApps}
-            aria-label="Download TechnoKraftservices CRM App"
-            title="Download TechnoKraftservices CRM Mobile App (APK)"
-            className="flex p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer relative"
-          >
-            <Smartphone className="w-5 h-5 text-[#5B4DB7] dark:text-purple-400" />
-            <span className="absolute top-1 right-1 flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-            </span>
-          </button>
+          {/* TechnoKraft CRM Mobile App Download Button (Employee CRM only) */}
+          {!isCollegePortal && (
+            <button
+              type="button"
+              onClick={handleOpenTechnoKraftApps}
+              aria-label="Download TechnoKraftservices CRM App"
+              title="Download TechnoKraftservices CRM Mobile App (APK)"
+              className="flex p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer relative"
+            >
+              <Smartphone className="w-5 h-5 text-[#5B4DB7] dark:text-purple-400" />
+              <span className="absolute top-1 right-1 flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              </span>
+            </button>
+          )}
 
           {/* Subtle Vertical Divider */}
           <div className="h-6 w-[1px] bg-slate-200 dark:bg-slate-700 mx-1 hidden sm:block" />

@@ -1,14 +1,17 @@
 import React from 'react';
 import { Navigate, useLocation, Outlet } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { canAccessDailyTaskReports, isSuperAdminOrSystemAdmin } from '../../utils/securityUtils';
+import { canAccessDailyTaskReports, canManagePayments, isSuperAdminOrSystemAdmin, isSystemAdministrator, isCollegePortalUser, getDefaultCollegeRoute } from '../../utils/securityUtils';
 import { Loader2, ShieldAlert, ArrowLeft } from 'lucide-react';
 
 interface ProtectedRouteProps {
   allowedRoles?: string[];
   moduleKey?: string;
   requireSuperAdmin?: boolean;
+  requireSystemAdministrator?: boolean;
   requireDailyReportsAccess?: boolean;
+  requirePaymentsAccess?: boolean;
+  requireCollegePortal?: boolean;
   children?: React.ReactNode;
 }
 
@@ -16,7 +19,10 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   allowedRoles,
   moduleKey,
   requireSuperAdmin = false,
+  requireSystemAdministrator = false,
   requireDailyReportsAccess = false,
+  requirePaymentsAccess = false,
+  requireCollegePortal = false,
   children,
 }) => {
   const { isAuthenticated, isLoading, user, hasRole } = useAuth();
@@ -43,14 +49,37 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
+  const isCollegeAccount = isCollegePortalUser(user);
+
+  // Strict cross-boundary routing isolation
+  if (isCollegeAccount && !requireCollegePortal) {
+    return <Navigate to={getDefaultCollegeRoute(user)} replace />;
+  }
+  if (!isCollegeAccount && requireCollegePortal) {
+    return <Navigate to="/work/my-tasks" replace />;
+  }
+
   // Check authorization
   const isSuperAdminUser = isSuperAdminOrSystemAdmin(user);
 
   let isAuthorized = true;
-  if (requireSuperAdmin) {
+  if (requireCollegePortal) {
+    isAuthorized = isCollegeAccount;
+    if (isAuthorized && moduleKey && Array.isArray(user.allowedModules) && !user.allowedModules.includes(moduleKey)) {
+      const nextAllowed = getDefaultCollegeRoute(user);
+      if (nextAllowed && nextAllowed !== location.pathname && user.allowedModules.length > 0) {
+        return <Navigate to={nextAllowed} replace />;
+      }
+      isAuthorized = false;
+    }
+  } else if (requireSystemAdministrator) {
+    isAuthorized = isSystemAdministrator(user);
+  } else if (requireSuperAdmin) {
     isAuthorized = isSuperAdminUser;
   } else if (requireDailyReportsAccess) {
     isAuthorized = canAccessDailyTaskReports(user);
+  } else if (requirePaymentsAccess) {
+    isAuthorized = canManagePayments(user);
   } else if (!isSuperAdminUser) {
     if (moduleKey && user.allowedModules !== undefined && user.allowedModules !== null && Array.isArray(user.allowedModules)) {
       isAuthorized = user.allowedModules.includes(moduleKey);
@@ -68,19 +97,25 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
           </div>
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">Access Restricted</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
-            {requireSuperAdmin
-              ? 'This module contains sensitive system audit logs and is strictly restricted to Super Admin and System Administrator roles only.'
-              : requireDailyReportsAccess
-                ? 'Daily Task Updates & Team Reports is restricted exclusively to System Administrator, Super Admin, Manager, and Lead roles only.'
-                : `Your role (${user.accessRole || user.role}) does not have authorization permissions to access this CRM module.`}
+            {requireSystemAdministrator
+              ? 'Employee List, Audit Logs, and System Settings are strictly restricted to the System Administrator role only (not available to Super Admin or other roles).'
+              : requireSuperAdmin
+                ? 'This module contains sensitive system audit logs and is strictly restricted to System Administrator roles only.'
+                : requireDailyReportsAccess
+                  ? 'Daily Task Updates & Team Reports is restricted exclusively to System Administrator, Super Admin, Manager, and Lead roles only.'
+                  : requirePaymentsAccess
+                    ? 'Payments & Receivables is restricted to Super Admin, System Administrator, Manager, Finance, or users granted Payments access.'
+                    : isCollegeAccount
+                      ? 'This College Portal sidebar navigation link is not enabled for your account. Contact TechnoKraft Administrator if access is needed.'
+                      : `Your role (${user.accessRole || user.role}) does not have authorization permissions to access this CRM module.`}
           </p>
           <div className="mt-6 flex justify-center">
             <a
-              href="/dashboard"
+              href={isCollegeAccount ? getDefaultCollegeRoute(user) : '/dashboard'}
               className="inline-flex items-center gap-2 px-4 py-2 bg-[#5B4DB7] hover:bg-[#4d3fa5] text-white text-xs font-semibold rounded-xl transition-colors shadow-xs"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>Back to Dashboard</span>
+              <span>{isCollegeAccount ? 'Go to Allowed Portal Page' : 'Back to Dashboard'}</span>
             </a>
           </div>
         </div>
