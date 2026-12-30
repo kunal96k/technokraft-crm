@@ -76,7 +76,7 @@ export const EmployeeFilters: React.FC<EmployeeFiltersProps> = ({
     Boolean(filters.department) ||
     Boolean(filters.role) ||
     Boolean(filters.accessRole) ||
-    (Boolean(filters.status) && filters.status !== 'active_pool') ||
+    (Boolean(filters.status) && filters.status !== 'Active') ||
     Boolean(filters.workStatus) ||
     Boolean(filters.crmAccess) ||
     Boolean(filters.employmentType) ||
@@ -86,7 +86,7 @@ export const EmployeeFilters: React.FC<EmployeeFiltersProps> = ({
     Boolean(filters.department),
     Boolean(filters.role),
     Boolean(filters.accessRole),
-    Boolean(filters.status && filters.status !== 'active_pool'),
+    Boolean(filters.status && filters.status !== 'Active'),
     Boolean(filters.workStatus),
     Boolean(filters.crmAccess),
     Boolean(filters.employmentType),
@@ -213,12 +213,13 @@ export const EmployeeFilters: React.FC<EmployeeFiltersProps> = ({
             onChange={(e) => onChange({ ...filters, status: e.target.value })}
             className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 px-2.5 py-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]/40 cursor-pointer transition-colors"
           >
-            <option value="active_pool">Active Operational (Default - Active & Leave)</option>
-            <option value="all">All Records (Include Deactivated/Suspended)</option>
-            <option value="Active">Active Only</option>
+            <option value="Active">Active Only (Default)</option>
+            <option value="active_pool">Active &amp; On Leave (Operational)</option>
             <option value="On Leave">On Leave</option>
+            <option value="Completed">Completed</option>
             <option value="Inactive">Inactive / Deactivated</option>
             <option value="Suspended">Suspended</option>
+            <option value="all">All Records (Include Completed / Deactivated / Suspended)</option>
           </select>
         </div>
 

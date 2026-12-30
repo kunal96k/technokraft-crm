@@ -56,7 +56,7 @@ export const AppRoutes: React.FC = () => {
       <Route path="/reset-password" element={<ResetPasswordPage />} />
 
       {/* 2. Protected CRM Application Routes */}
-      <Route element={<ProtectedRoute />}>
+      <Route element={<ProtectedRoute allowCollegePortalRoutes />}>
         <Route element={<AppLayout />}>
           <Route index element={<Navigate to="/work/my-tasks" replace />} />
           <Route path="/dashboard" element={<DashboardPage />} />
@@ -209,6 +209,14 @@ export const AppRoutes: React.FC = () => {
 
           {/* 9b. College Authority Portal (Read-Only Strictly Scoped) */}
           <Route
+            path="/college"
+            element={
+              <ProtectedRoute requireCollegePortal moduleKey="college-dashboard">
+                <Navigate to="/college/dashboard" replace />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/college/dashboard"
             element={
               <ProtectedRoute requireCollegePortal moduleKey="college-dashboard">
@@ -253,6 +261,14 @@ export const AppRoutes: React.FC = () => {
             element={
               <ProtectedRoute requireCollegePortal moduleKey="college-reports">
                 <CollegeReportsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/college/*"
+            element={
+              <ProtectedRoute requireCollegePortal moduleKey="college-dashboard">
+                <Navigate to="/college/dashboard" replace />
               </ProtectedRoute>
             }
           />

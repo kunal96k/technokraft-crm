@@ -112,7 +112,7 @@ export const EmployeeCard: React.FC<EmployeeCardProps> = ({
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {employee.role} • {employee.department}
             </p>
-            {(employee.collegeName || employee.academicYear) && (
+            {employee.employmentType === 'Intern' && (employee.collegeName || employee.academicYear) && (
               <p className="text-[10px] font-medium text-[#5B4DB7] dark:text-purple-400 mt-0.5 truncate max-w-[200px]">
                 {employee.studentType === 'EXTERNAL' ? employee.collegeName : 'Internal'}
                 {employee.academicYear ? ` • ${employee.academicYear}` : ''}

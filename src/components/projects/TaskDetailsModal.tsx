@@ -26,6 +26,7 @@ import {
   Loader2,
   ClipboardCheck,
   Edit3,
+  Lock,
 } from 'lucide-react';
 import { ProjectTaskRecord, TaskStatus, TaskCommentRecord } from '../../types/projects';
 import { EmployeeAvatar } from '../common/EmployeeAvatar';
@@ -33,12 +34,16 @@ import { EmployeeSelect } from '../common/EmployeeSelect';
 import { updateTaskStatus, reassignTask, addTaskComment, uploadTaskAttachment, downloadTaskAttachment, fetchTaskById } from '../../services/taskService';
 import { submitDailyTaskUpdate, getUpdateTypeMeta } from '../../services/dailyTaskUpdateService';
 import { DailyTaskUpdateModal } from './DailyTaskUpdateModal';
+import { useAuth } from '../../context/AuthContext';
+import { canModifyTask } from '../../utils/securityUtils';
 
 interface TaskDetailsModalProps {
   isOpen: boolean;
   onClose: () => void;
   task?: ProjectTaskRecord | null;
   taskId?: number | null;
+  readOnly?: boolean;
+  fetchTaskDetails?: (taskId: number) => Promise<ProjectTaskRecord>;
   onTaskUpdated?: (updatedTask: ProjectTaskRecord) => void;
   onTaskDeleted?: (taskId: number) => void;
 }
@@ -48,11 +53,18 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
   onClose,
   task: initialTask,
   taskId,
+  readOnly = false,
+  fetchTaskDetails,
   onTaskUpdated,
   onTaskDeleted,
 }) => {
+  const { user: authUser } = useAuth();
   const [task, setTask] = React.useState<ProjectTaskRecord | null>(initialTask || null);
+  const isReadOnlyModal = Boolean(readOnly);
+  const canModify = !isReadOnlyModal && canModifyTask(authUser, task);
   const [isLoading, setIsLoading] = React.useState<boolean>(false);
+  const [isFetchingDetails, setIsFetchingDetails] = React.useState<boolean>(false);
+  const [detailsError, setDetailsError] = React.useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'comments' | 'dailyUpdates' | 'history' | 'files'>('comments');
   const [commentText, setCommentText] = useState('');
   const [syncCommentAsDaily, setSyncCommentAsDaily] = useState(false);
@@ -63,12 +75,36 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
   const [isUploadingFile, setIsUploadingFile] = useState(false);
   const [isDailyModalOpen, setIsDailyModalOpen] = useState(false);
 
-  const reloadTaskDetails = React.useCallback((idToFetch: number) => {
-    fetchTaskById(idToFetch)
-      .then((data) => setTask(data))
-      .catch((err) => console.error('Failed to fetch task details:', err))
-      .finally(() => setIsLoading(false));
-  }, []);
+  const reloadTaskDetails = React.useCallback(
+    (idToFetch: number) => {
+      const loader = fetchTaskDetails || fetchTaskById;
+      setIsFetchingDetails(true);
+      setDetailsError(null);
+      loader(idToFetch)
+        .then((data) => {
+          setTask(data);
+          setDetailsError(null);
+        })
+        .catch((err: any) => {
+          console.error('Failed to fetch task details:', err);
+          setDetailsError(err?.message || 'Unable to load latest task comments and activity.');
+        })
+        .finally(() => {
+          setIsLoading(false);
+          setIsFetchingDetails(false);
+        });
+    },
+    [fetchTaskDetails]
+  );
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [isOpen, onClose]);
 
   React.useEffect(() => {
     const resolvedId = taskId || initialTask?.id;
@@ -76,10 +112,16 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
       setTask(initialTask);
     }
     if (resolvedId && isOpen) {
+      setActiveTab('comments');
+      setDetailsError(null);
+      setCommentText('');
+      setShowRevisionInput(false);
       if (!initialTask) setIsLoading(true);
       reloadTaskDetails(resolvedId);
     } else if (!isOpen) {
       setTask(null);
+      setDetailsError(null);
+      setIsFetchingDetails(false);
       setIsDailyModalOpen(false);
     }
   }, [initialTask, taskId, isOpen, reloadTaskDetails]);
@@ -94,7 +136,7 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
   }, [isOpen, taskId, task?.id, reloadTaskDetails]);
 
   const handleStatusChange = async (newStatus: TaskStatus, notes?: string) => {
-    if (!task) return;
+    if (!task || !canModify) return;
     try {
       setIsUpdatingStatus(true);
       const updated = await updateTaskStatus(task.id, newStatus, notes);
@@ -124,7 +166,7 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
   };
 
   const handleReassign = async (emp: any) => {
-    if (!task || isReassigning) return;
+    if (!task || !canModify || isReassigning) return;
     try {
       let newId: number | null = null;
       if (emp && typeof emp === 'object') {
@@ -159,11 +201,11 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
 
   const handlePostComment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!task || !commentText.trim()) return;
+    if (!task || isReadOnlyModal || !commentText.trim()) return;
 
     try {
       setIsPostingComment(true);
-      if (syncCommentAsDaily) {
+      if (syncCommentAsDaily && canModify) {
         const res = await submitDailyTaskUpdate({
           taskId: task.id,
           updateType: 'PROGRESS',
@@ -193,7 +235,7 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!task || !file) return;
+    if (!task || isReadOnlyModal || !file) return;
 
     try {
       setIsUploadingFile(true);
@@ -250,17 +292,46 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
     }
   };
 
+  const sortedComments = React.useMemo(() => {
+    const list = Array.isArray(task?.comments) ? [...task.comments] : [];
+    return list.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+  }, [task?.comments]);
+
+  const sortedDailyUpdates = React.useMemo(() => {
+    const list = Array.isArray(task?.dailyUpdates) ? [...task.dailyUpdates] : [];
+    return list.sort((a, b) => {
+      const dCmp = String(b.updateDate || '').localeCompare(String(a.updateDate || ''));
+      if (dCmp !== 0) return dCmp;
+      return new Date(b.updatedAt || b.createdAt || 0).getTime() - new Date(a.updatedAt || a.createdAt || 0).getTime();
+    });
+  }, [task?.dailyUpdates]);
+
+  const sortedHistory = React.useMemo(() => {
+    const list = Array.isArray(task?.activityHistory) ? [...task.activityHistory] : [];
+    return list.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+  }, [task?.activityHistory]);
+
+  const sortedAttachments = React.useMemo(() => {
+    const list = Array.isArray(task?.attachments) ? [...task.attachments] : [];
+    return list.sort((a, b) => new Date(b.uploadedAt || 0).getTime() - new Date(a.uploadedAt || 0).getTime());
+  }, [task?.attachments]);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="bg-white dark:bg-[#1E293B] w-full max-w-4xl rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden my-6 animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[90vh]">
         {/* Top Header */}
-        <div className="px-6 py-4 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between flex-shrink-0">
-          <div className="flex items-center gap-3">
-            <span className="px-2.5 py-1 rounded-lg bg-purple-100 dark:bg-purple-900/50 text-[#5B4DB7] dark:text-purple-300 font-mono font-bold text-xs">
+        <div className="px-6 py-4 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 flex-shrink-0">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <span className="px-2.5 py-1 rounded-lg bg-purple-100 dark:bg-purple-900/50 text-[#5B4DB7] dark:text-purple-300 font-mono font-bold text-xs shrink-0">
               {task.taskKey}
             </span>
-            <span className="text-xs text-slate-400">|</span>
-            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 truncate max-w-sm">
+            <span className="text-xs text-slate-400 shrink-0">|</span>
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 truncate min-w-0">
               {task.projectName || (task.projectId ? `Project #${task.projectId}` : 'General / Intern Work (Standalone)')}
             </span>
             {task.isPostDelivery && (
@@ -277,14 +348,24 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setIsDailyModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition-colors cursor-pointer"
-            >
-              <ClipboardCheck className="w-3.5 h-3.5" />
-              <span>{task.todayUpdate ? 'Edit Today’s Update' : 'Log Today’s Update'}</span>
-            </button>
+            {canModify ? (
+              <button
+                type="button"
+                onClick={() => setIsDailyModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs transition-colors cursor-pointer"
+              >
+                <ClipboardCheck className="w-3.5 h-3.5" />
+                <span>{task.todayUpdate ? 'Edit Today’s Update' : 'Log Today’s Update'}</span>
+              </button>
+            ) : !isReadOnlyModal ? (
+              <span
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700"
+                title="Only the assigned user, Super Admin, or System Administrator can edit or move this task"
+              >
+                <Lock className="w-3 h-3" />
+                <span>View Only</span>
+              </span>
+            ) : null}
             {getStatusBadge(task.status)}
             <button
               type="button"
@@ -296,113 +377,126 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
           </div>
         </div>
 
-        {/* Workflow Transition Action Bar */}
-        <div className="px-6 py-2.5 bg-slate-100/70 dark:bg-slate-900/90 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between flex-wrap gap-2 flex-shrink-0">
-          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Transition Workflow:</span>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            {task.status === 'BACKLOG' && (
-              <button
-                type="button"
-                disabled={isUpdatingStatus}
-                onClick={() => handleStatusChange('TODO')}
-                className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition-all shadow-2xs"
-              >
-                Move to To Do →
-              </button>
-            )}
-
-            {task.status === 'TODO' && (
-              <button
-                type="button"
-                disabled={isUpdatingStatus}
-                onClick={() => handleStatusChange('IN_PROGRESS')}
-                className="px-3 py-1.5 bg-[#5B4DB7] hover:bg-[#4E41A2] text-white rounded-lg text-xs font-bold transition-all shadow-2xs"
-              >
-                Start Progress (Coding) →
-              </button>
-            )}
-
-            {task.status === 'IN_PROGRESS' && (
-              <button
-                type="button"
-                disabled={isUpdatingStatus}
-                onClick={() => handleStatusChange('INTERNAL_REVIEW')}
-                className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold transition-all shadow-2xs"
-              >
-                Submit for Code Review →
-              </button>
-            )}
-
-            {task.status === 'INTERNAL_REVIEW' && (
-              <button
-                type="button"
-                disabled={isUpdatingStatus}
-                onClick={() => handleStatusChange('QA_TESTING')}
-                className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition-all shadow-2xs"
-              >
-                Send to QA Testing →
-              </button>
-            )}
-
-            {(task.status === 'QA_TESTING' || task.status === 'INTERNAL_REVIEW') && (
+        {/* Workflow Transition Action Bar (hidden cleanly in readOnly mode without action buttons) */}
+        {!isReadOnlyModal && (
+          <div className="px-6 py-2.5 bg-slate-100/70 dark:bg-slate-900/90 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between flex-wrap gap-2 flex-shrink-0">
+            {canModify ? (
               <>
-                <button
-                  type="button"
-                  disabled={isUpdatingStatus}
-                  onClick={() => setShowRevisionInput(!showRevisionInput)}
-                  className="px-3 py-1.5 bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 hover:bg-rose-200 rounded-lg text-xs font-bold transition-all border border-rose-300 dark:border-rose-900"
-                >
-                  Request Revision (Defect) ↩
-                </button>
-                <button
-                  type="button"
-                  disabled={isUpdatingStatus}
-                  onClick={() => handleStatusChange('CLIENT_REVIEW')}
-                  className="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-700 text-white rounded-lg text-xs font-bold transition-all shadow-2xs"
-                >
-                  Pass QA → Client Demo
-                </button>
+                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Transition Workflow:</span>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  {task.status === 'BACKLOG' && (
+                    <button
+                      type="button"
+                      disabled={isUpdatingStatus}
+                      onClick={() => handleStatusChange('TODO')}
+                      className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition-all shadow-2xs"
+                    >
+                      Move to To Do →
+                    </button>
+                  )}
+
+                  {task.status === 'TODO' && (
+                    <button
+                      type="button"
+                      disabled={isUpdatingStatus}
+                      onClick={() => handleStatusChange('IN_PROGRESS')}
+                      className="px-3 py-1.5 bg-[#5B4DB7] hover:bg-[#4E41A2] text-white rounded-lg text-xs font-bold transition-all shadow-2xs"
+                    >
+                      Start Progress (Coding) →
+                    </button>
+                  )}
+
+                  {task.status === 'IN_PROGRESS' && (
+                    <button
+                      type="button"
+                      disabled={isUpdatingStatus}
+                      onClick={() => handleStatusChange('INTERNAL_REVIEW')}
+                      className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold transition-all shadow-2xs"
+                    >
+                      Submit for Code Review →
+                    </button>
+                  )}
+
+                  {task.status === 'INTERNAL_REVIEW' && (
+                    <button
+                      type="button"
+                      disabled={isUpdatingStatus}
+                      onClick={() => handleStatusChange('QA_TESTING')}
+                      className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition-all shadow-2xs"
+                    >
+                      Send to QA Testing →
+                    </button>
+                  )}
+
+                  {(task.status === 'QA_TESTING' || task.status === 'INTERNAL_REVIEW') && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={isUpdatingStatus}
+                        onClick={() => setShowRevisionInput(!showRevisionInput)}
+                        className="px-3 py-1.5 bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 hover:bg-rose-200 rounded-lg text-xs font-bold transition-all border border-rose-300 dark:border-rose-900"
+                      >
+                        Request Revision (Defect) ↩
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isUpdatingStatus}
+                        onClick={() => handleStatusChange('CLIENT_REVIEW')}
+                        className="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-700 text-white rounded-lg text-xs font-bold transition-all shadow-2xs"
+                      >
+                        Pass QA → Client Demo
+                      </button>
+                    </>
+                  )}
+
+                  {task.status === 'REVISION_REQUIRED' && (
+                    <button
+                      type="button"
+                      disabled={isUpdatingStatus}
+                      onClick={() => handleStatusChange('IN_PROGRESS')}
+                      className="px-3 py-1.5 bg-[#5B4DB7] hover:bg-[#4E41A2] text-white rounded-lg text-xs font-bold transition-all shadow-2xs"
+                    >
+                      Resume Fixing (In Progress) →
+                    </button>
+                  )}
+
+                  {task.status === 'CLIENT_REVIEW' && (
+                    <button
+                      type="button"
+                      disabled={isUpdatingStatus}
+                      onClick={() => handleStatusChange('DEPLOYMENT')}
+                      className="px-3 py-1.5 bg-violet-600 hover:bg-violet-700 text-white rounded-lg text-xs font-bold transition-all shadow-2xs"
+                    >
+                      Client Approved → Ready for Deploy
+                    </button>
+                  )}
+
+                  {task.status === 'DEPLOYMENT' && (
+                    <button
+                      type="button"
+                      disabled={isUpdatingStatus}
+                      onClick={() => handleStatusChange('COMPLETED')}
+                      className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition-all shadow-2xs"
+                    >
+                      Mark Released & Completed ✓
+                    </button>
+                  )}
+                </div>
               </>
-            )}
-
-            {task.status === 'REVISION_REQUIRED' && (
-              <button
-                type="button"
-                disabled={isUpdatingStatus}
-                onClick={() => handleStatusChange('IN_PROGRESS')}
-                className="px-3 py-1.5 bg-[#5B4DB7] hover:bg-[#4E41A2] text-white rounded-lg text-xs font-bold transition-all shadow-2xs"
-              >
-                Resume Fixing (In Progress) →
-              </button>
-            )}
-
-            {task.status === 'CLIENT_REVIEW' && (
-              <button
-                type="button"
-                disabled={isUpdatingStatus}
-                onClick={() => handleStatusChange('DEPLOYMENT')}
-                className="px-3 py-1.5 bg-violet-600 hover:bg-violet-700 text-white rounded-lg text-xs font-bold transition-all shadow-2xs"
-              >
-                Client Approved → Ready for Deploy
-              </button>
-            )}
-
-            {task.status === 'DEPLOYMENT' && (
-              <button
-                type="button"
-                disabled={isUpdatingStatus}
-                onClick={() => handleStatusChange('COMPLETED')}
-                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition-all shadow-2xs"
-              >
-                Mark Released & Completed ✓
-              </button>
+            ) : (
+              <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <span>
+                  View Only — Only <strong className="text-slate-700 dark:text-slate-200">{task.assigneeName || 'the assigned user'}</strong>, Super Admin, or System Administrator can move stages or edit this task.
+                </span>
+              </div>
             )}
           </div>
-        </div>
+        )}
 
         {/* Revision Input Box (When bouncing backward) */}
-        {showRevisionInput && (
+        {showRevisionInput && canModify && (
           <div className="p-4 bg-rose-50 dark:bg-rose-950/40 border-b border-rose-200 dark:border-rose-900/60 space-y-2 flex-shrink-0 animate-in fade-in duration-150">
             <label className="block text-xs font-bold text-rose-900 dark:text-rose-200">
               Defect Details & Revision Instructions for Intern/Developer:
@@ -430,9 +524,17 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
         {/* Main Content Area (Two Columns) */}
         <div className="flex-1 overflow-y-auto p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left Column (2 Cols) - Title, Description, Tabs */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="lg:col-span-2 space-y-6 min-w-0">
+            {detailsError && (
+              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-xs text-amber-800 dark:text-amber-200 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span className="break-words">{detailsError}</span>
+                </div>
+              </div>
+            )}
             <div>
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white leading-snug">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white leading-snug break-words">
                 {task.title}
               </h2>
             </div>
@@ -440,7 +542,7 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
             {/* Description */}
             <div className="space-y-2">
               <span className="text-xs font-bold text-slate-700 dark:text-slate-300">Description & Acceptance Criteria:</span>
-              <div className="p-4 bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
+              <div className="p-4 bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap break-words">
                 {task.description || 'No description provided.'}
               </div>
             </div>
@@ -452,29 +554,31 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
                   <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
                   <span>Defect / QA Revision Notes:</span>
                 </div>
-                <p className="text-xs text-rose-900 dark:text-rose-200 leading-relaxed whitespace-pre-wrap">
+                <p className="text-xs text-rose-900 dark:text-rose-200 leading-relaxed whitespace-pre-wrap break-words">
                   {task.defectNotes}
                 </p>
               </div>
             )}
 
-            {/* Today's Daily Work Update Sync Card */}
+            {/* Today's Daily Work Update Card */}
             <div className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-gradient-to-br from-slate-50 to-purple-50/30 dark:from-slate-900/70 dark:to-purple-950/20 p-4 space-y-2.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2">
                   <ClipboardCheck className="w-4 h-4 text-[#5B4DB7] dark:text-purple-300" />
                   <span className="text-xs font-bold text-slate-900 dark:text-white">
-                    Today&apos;s Daily Work Update (Synced with My Work)
+                    {isReadOnlyModal ? "Today's Daily Work Update" : "Today's Daily Work Update (Synced with My Work)"}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setIsDailyModalOpen(true)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[#5B4DB7] dark:text-purple-300 hover:border-[#5B4DB7] transition-colors cursor-pointer"
-                >
-                  <Edit3 className="w-3 h-3" />
-                  <span>{task.todayUpdate ? 'Edit Today’s Log' : 'Add Today’s Update'}</span>
-                </button>
+                {canModify && (
+                  <button
+                    type="button"
+                    onClick={() => setIsDailyModalOpen(true)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[#5B4DB7] dark:text-purple-300 hover:border-[#5B4DB7] transition-colors cursor-pointer"
+                  >
+                    <Edit3 className="w-3 h-3" />
+                    <span>{task.todayUpdate ? 'Edit Today’s Log' : 'Add Today’s Update'}</span>
+                  </button>
+                )}
               </div>
               {task.todayUpdate ? (() => {
                 const u = task.todayUpdate;
@@ -531,7 +635,9 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
                 );
               })() : (
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 italic">
-                  No daily work update logged yet for today. Updates submitted from My Work, Pre-Logout Gate, or here appear automatically across Kanban and SuperAdmin reports.
+                  {isReadOnlyModal
+                    ? 'No daily work update logged yet for today.'
+                    : 'No daily work update logged yet for today. Updates submitted from My Work, Pre-Logout Gate, or here appear automatically across Kanban and SuperAdmin reports.'}
                 </p>
               )}
             </div>
@@ -549,7 +655,7 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
                   }`}
                 >
                   <MessageSquare className="w-3.5 h-3.5" />
-                  <span>Comments ({task.comments?.length || 0})</span>
+                  <span>Comments ({sortedComments.length})</span>
                 </button>
 
                 <button
@@ -562,82 +668,92 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
                   }`}
                 >
                   <ClipboardCheck className="w-3.5 h-3.5" />
-                  <span>Daily Updates ({task.dailyUpdates?.length || 0})</span>
+                  <span>Daily Updates ({sortedDailyUpdates.length})</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setActiveTab('history')}
-                  className={`flex items-center gap-1.5 text-xs font-bold pb-1 cursor-pointer transition-colors ${
+                  className={`flex items-center gap-1.5 text-xs font-bold pb-1 cursor-pointer transition-colors shrink-0 ${
                     activeTab === 'history'
                       ? 'text-[#5B4DB7] border-b-2 border-[#5B4DB7]'
                       : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
                   }`}
                 >
                   <History className="w-3.5 h-3.5" />
-                  <span>Activity History ({task.activityHistory?.length || 0})</span>
+                  <span>Activity History ({sortedHistory.length})</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setActiveTab('files')}
-                  className={`flex items-center gap-1.5 text-xs font-bold pb-1 cursor-pointer transition-colors ${
+                  className={`flex items-center gap-1.5 text-xs font-bold pb-1 cursor-pointer transition-colors shrink-0 ${
                     activeTab === 'files'
                       ? 'text-[#5B4DB7] border-b-2 border-[#5B4DB7]'
                       : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
                   }`}
                 >
                   <Paperclip className="w-3.5 h-3.5" />
-                  <span>Attachments ({task.attachments?.length || 0})</span>
+                  <span>Attachments ({sortedAttachments.length})</span>
                 </button>
+
+                {isFetchingDetails && (
+                  <span className="ml-auto inline-flex items-center gap-1 text-[11px] text-[#5B4DB7] dark:text-purple-300 shrink-0">
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  </span>
+                )}
               </div>
 
               {/* Comments Tab */}
               {activeTab === 'comments' && (
                 <div className="space-y-4">
-                  <form onSubmit={handlePostComment} className="space-y-2">
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        placeholder="Add an internal note or work update for this task..."
-                        value={commentText}
-                        onChange={(e) => setCommentText(e.target.value)}
-                        className="flex-1 px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]"
-                      />
-                      <button
-                        type="submit"
-                        disabled={isPostingComment || !commentText.trim()}
-                        className="px-4 py-2 bg-[#5B4DB7] hover:bg-[#4E41A2] text-white rounded-xl text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer flex items-center gap-1"
-                      >
-                        <Send className="w-3.5 h-3.5" />
-                        <span>Post</span>
-                      </button>
-                    </div>
-                    <label className="inline-flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-400 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={syncCommentAsDaily}
-                        onChange={(e) => setSyncCommentAsDaily(e.target.checked)}
-                        className="rounded border-slate-300 text-[#5B4DB7] focus:ring-[#5B4DB7]"
-                      />
-                      <span>Also record this note as Today&apos;s Daily Task Update (syncs with My Work &amp; Logout check)</span>
-                    </label>
-                  </form>
+                  {!isReadOnlyModal && (
+                    <form onSubmit={handlePostComment} className="space-y-2">
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          placeholder="Add an internal note or work update for this task..."
+                          value={commentText}
+                          onChange={(e) => setCommentText(e.target.value)}
+                          className="flex-1 px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]"
+                        />
+                        <button
+                          type="submit"
+                          disabled={isPostingComment || !commentText.trim()}
+                          className="px-4 py-2 bg-[#5B4DB7] hover:bg-[#4E41A2] text-white rounded-xl text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer flex items-center gap-1"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          <span>Post</span>
+                        </button>
+                      </div>
+                      {canModify && (
+                        <label className="inline-flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-400 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={syncCommentAsDaily}
+                            onChange={(e) => setSyncCommentAsDaily(e.target.checked)}
+                            className="rounded border-slate-300 text-[#5B4DB7] focus:ring-[#5B4DB7]"
+                          />
+                          <span>Also record this note as Today&apos;s Daily Task Update (syncs with My Work &amp; Logout check)</span>
+                        </label>
+                      )}
+                    </form>
+                  )}
 
                   <div className="space-y-3">
-                    {task.comments && task.comments.length > 0 ? (
-                      task.comments.map((c) => (
+                    {sortedComments.length > 0 ? (
+                      sortedComments.map((c) => (
                         <div
                           key={c.id}
                           className="p-3 bg-slate-50/70 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-800 rounded-xl text-xs space-y-1"
                         >
-                          <div className="flex items-center justify-between text-[11px] text-slate-500">
-                            <span className="font-bold text-slate-900 dark:text-white">
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                            <span className="font-bold text-slate-900 dark:text-white truncate">
                               {c.employeeName} {c.employeeRole ? `(${c.employeeRole})` : ''}
                             </span>
-                            <span>{new Date(c.createdAt).toLocaleString()}</span>
+                            <span className="shrink-0">{new Date(c.createdAt).toLocaleString()}</span>
                           </div>
-                          <p className="text-slate-700 dark:text-slate-300 whitespace-pre-wrap">{c.commentText}</p>
+                          <p className="text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-words">{c.commentText}</p>
                         </div>
                       ))
                     ) : (
@@ -650,8 +766,8 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
               {/* Daily Updates Tab */}
               {activeTab === 'dailyUpdates' && (
                 <div className="space-y-3">
-                  {task.dailyUpdates && task.dailyUpdates.length > 0 ? (
-                    task.dailyUpdates.map((u) => {
+                  {sortedDailyUpdates.length > 0 ? (
+                    sortedDailyUpdates.map((u) => {
                       const meta = getUpdateTypeMeta(u.updateType);
                       return (
                         <div
@@ -711,8 +827,8 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
               {/* History Tab */}
               {activeTab === 'history' && (
                 <div className="space-y-2.5">
-                  {task.activityHistory && task.activityHistory.length > 0 ? (
-                    task.activityHistory.map((h) => (
+                  {sortedHistory.length > 0 ? (
+                    sortedHistory.map((h) => (
                       <div
                         key={h.id}
                         className="flex items-start gap-3 p-2.5 bg-slate-50/50 dark:bg-slate-900/40 border border-slate-200/60 dark:border-slate-800 rounded-xl text-xs"
@@ -721,11 +837,11 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
                           <History className="w-3.5 h-3.5" />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between text-[11px] text-slate-500">
-                            <span className="font-bold text-slate-900 dark:text-white">{h.employeeName}</span>
-                            <span>{new Date(h.createdAt).toLocaleString()}</span>
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                            <span className="font-bold text-slate-900 dark:text-white truncate">{h.employeeName}</span>
+                            <span className="shrink-0">{new Date(h.createdAt).toLocaleString()}</span>
                           </div>
-                          <p className="text-slate-600 dark:text-slate-300 mt-0.5">
+                          <p className="text-slate-600 dark:text-slate-300 mt-0.5 break-words">
                             {h.notes || `${h.activityType}: ${h.fromValue || ''} → ${h.toValue || ''}`}
                           </p>
                         </div>
@@ -740,18 +856,20 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
               {/* Files Tab */}
               {activeTab === 'files' && (
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-slate-500">Upload deliverables, designs, or APKs:</span>
-                    <label className="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold cursor-pointer transition-colors">
-                      <Paperclip className="w-3.5 h-3.5" />
-                      <span>{isUploadingFile ? 'Uploading...' : 'Attach File'}</span>
-                      <input type="file" onChange={handleFileUpload} className="hidden" disabled={isUploadingFile} />
-                    </label>
-                  </div>
+                  {!isReadOnlyModal && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-slate-500">Upload deliverables, designs, or APKs:</span>
+                      <label className="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold cursor-pointer transition-colors">
+                        <Paperclip className="w-3.5 h-3.5" />
+                        <span>{isUploadingFile ? 'Uploading...' : 'Attach File'}</span>
+                        <input type="file" onChange={handleFileUpload} className="hidden" disabled={isUploadingFile} />
+                      </label>
+                    </div>
+                  )}
 
                   <div className="space-y-2">
-                    {task.attachments && task.attachments.length > 0 ? (
-                      task.attachments.map((att) => (
+                    {sortedAttachments.length > 0 ? (
+                      sortedAttachments.map((att) => (
                         <div
                           key={att.id}
                           className="flex items-center justify-between p-2.5 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl text-xs"
@@ -761,19 +879,21 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
                             <span className="font-medium text-slate-900 dark:text-white truncate">{att.fileName}</span>
                             {att.fileSize && <span className="text-[11px] text-slate-400">({att.fileSize})</span>}
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handleDownloadAttachment(att)}
-                            disabled={downloadingId === att.id}
-                            className="p-1 text-slate-500 hover:text-[#5B4DB7] transition-colors cursor-pointer disabled:opacity-50"
-                            title="Download file"
-                          >
-                            {downloadingId === att.id ? (
-                              <Loader2 className="w-4 h-4 animate-spin text-[#5B4DB7]" />
-                            ) : (
-                              <Download className="w-4 h-4" />
-                            )}
-                          </button>
+                          {!isReadOnlyModal && (
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadAttachment(att)}
+                              disabled={downloadingId === att.id}
+                              className="p-1 text-slate-500 hover:text-[#5B4DB7] transition-colors cursor-pointer disabled:opacity-50"
+                              title="Download file"
+                            >
+                              {downloadingId === att.id ? (
+                                <Loader2 className="w-4 h-4 animate-spin text-[#5B4DB7]" />
+                              ) : (
+                                <Download className="w-4 h-4" />
+                              )}
+                            </button>
+                          )}
                         </div>
                       ))
                     ) : (
@@ -798,15 +918,39 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
                   </span>
                 )}
               </div>
-              <EmployeeSelect
-                value={task.assigneeId ? String(task.assigneeId) : ''}
-                valueField="id"
-                placeholder="Assign to intern/developer..."
-                allowEmpty={true}
-                disabled={isReassigning}
-                onSelectEmployee={handleReassign}
-                onChange={() => {}}
-              />
+              {canModify ? (
+                <EmployeeSelect
+                  value={task.assigneeId ? String(task.assigneeId) : ''}
+                  valueField="id"
+                  placeholder="Assign to intern/developer..."
+                  allowEmpty={true}
+                  disabled={isReassigning}
+                  onSelectEmployee={handleReassign}
+                  onChange={() => {}}
+                />
+              ) : (
+                <div
+                  className="flex items-center justify-between gap-2 px-3 py-2 bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl"
+                  title={
+                    isReadOnlyModal
+                      ? undefined
+                      : 'Only the assigned user, Super Admin, or System Administrator can reassign this task'
+                  }
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <EmployeeAvatar
+                      name={task.assigneeName || 'Unassigned'}
+                      avatar={task.assigneeAvatar}
+                      size="xs"
+                      className="shrink-0"
+                    />
+                    <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                      {task.assigneeName || 'Unassigned'}
+                    </span>
+                  </div>
+                  {!isReadOnlyModal && <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
+                </div>
+              )}
             </div>
 
             {/* Project Link */}
@@ -936,16 +1080,18 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
       </div>
 
       {/* Synced Daily Task Update Modal */}
-      <DailyTaskUpdateModal
-        isOpen={isDailyModalOpen}
-        onClose={() => setIsDailyModalOpen(false)}
-        task={task}
-        source="KANBAN_MODAL"
-        onSaved={(res) => {
-          setTask(res.task);
-          onTaskUpdated?.(res.task);
-        }}
-      />
+      {canModify && (
+        <DailyTaskUpdateModal
+          isOpen={isDailyModalOpen}
+          onClose={() => setIsDailyModalOpen(false)}
+          task={task}
+          source="KANBAN_MODAL"
+          onSaved={(res) => {
+            setTask(res.task);
+            onTaskUpdated?.(res.task);
+          }}
+        />
+      )}
     </div>
   );
 };

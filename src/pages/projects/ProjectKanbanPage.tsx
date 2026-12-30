@@ -40,7 +40,7 @@ import { DeleteTaskModal } from '../../components/projects/DeleteTaskModal';
 import { DailyTaskUpdateModal } from '../../components/projects/DailyTaskUpdateModal';
 import { getUpdateTypeMeta } from '../../services/dailyTaskUpdateService';
 import { useAuth } from '../../context/AuthContext';
-import { canAccessDailyTaskReports } from '../../utils/securityUtils';
+import { canAccessDailyTaskReports, canModifyTask } from '../../utils/securityUtils';
 
 const ORDERED_STATUS_LIST: TaskStatus[] = [
   'BACKLOG',
@@ -66,6 +66,7 @@ export const ProjectKanbanPage: React.FC = () => {
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'board' | 'list'>('board');
 
   // Filter State
@@ -173,6 +174,11 @@ export const ProjectKanbanPage: React.FC = () => {
     const sourceTask = tasks.find((t) => t.id === taskId);
     if (!sourceTask || sourceTask.status === newStatus) return;
 
+    if (!canModifyTask(authUser, sourceTask)) {
+      setActionError('Only the assigned user, Super Admin, or System Administrator can change stage or edit this task.');
+      return;
+    }
+
     const sourceIdx = ORDERED_STATUS_LIST.indexOf(sourceTask.status);
     const targetIdx = ORDERED_STATUS_LIST.indexOf(newStatus);
 
@@ -181,6 +187,8 @@ export const ProjectKanbanPage: React.FC = () => {
       setDefectTarget({ task: sourceTask, targetStatus: newStatus });
       return;
     }
+
+    setActionError(null);
 
     // Optimistic UI Update
     setTasks((prev) =>
@@ -199,8 +207,9 @@ export const ProjectKanbanPage: React.FC = () => {
     try {
       await updateTaskStatus(taskId, newStatus, defectNotes);
       window.dispatchEvent(new Event('crm-tasks-updated'));
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to update task status:', err);
+      setActionError(err?.message || 'Failed to update task status');
       loadTasks(); // rollback on error
     }
   };
@@ -214,13 +223,19 @@ export const ProjectKanbanPage: React.FC = () => {
 
   // Confirm delete task
   const handleConfirmDelete = async (taskId: number) => {
+    const targetTask = tasks.find((t) => t.id === taskId);
+    if (targetTask && !canModifyTask(authUser, targetTask)) {
+      setActionError('Only the assigned user, Super Admin, or System Administrator can delete this task.');
+      return;
+    }
+    setActionError(null);
     try {
       await deleteTaskApi(taskId);
       setTasks((prev) => prev.filter((t) => t.id !== taskId));
       window.dispatchEvent(new Event('crm-tasks-updated'));
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to delete task:', err);
-      alert('Failed to delete task from database.');
+      setActionError(err?.message || 'Failed to delete task from database.');
     }
   };
 
@@ -457,17 +472,62 @@ export const ProjectKanbanPage: React.FC = () => {
         </div>
       ) : viewMode === 'board' ? (
         /* Kanban Board with full drag & drop */
-        <ProjectBoard
-          tasks={filteredTasks}
-          onMoveStage={handleMoveStage}
-          onSelectTask={(task) => setSelectedTask(task)}
-          onDelete={(task) => setDeleteTarget(task)}
-          onQuickAdd={handleQuickAdd}
-          onOpenDailyUpdate={(task) => setDailyUpdateTask(task)}
-        />
+        <>
+          {actionError && (
+            <div className="mb-3 flex items-center justify-between gap-2 px-4 py-2.5 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 rounded-xl text-xs font-semibold text-rose-700 dark:text-rose-300">
+              <div className="flex items-center gap-2">
+                <ShieldAlert className="w-4 h-4 shrink-0" />
+                <span>{actionError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActionError(null)}
+                className="text-rose-500 hover:text-rose-700 dark:hover:text-rose-200 font-bold cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+          <ProjectBoard
+            tasks={filteredTasks}
+            onMoveStage={handleMoveStage}
+            onSelectTask={(task) => setSelectedTask(task)}
+            onDelete={(task) => {
+              if (!canModifyTask(authUser, task)) {
+                setActionError('Only the assigned user, Super Admin, or System Administrator can delete this task.');
+                return;
+              }
+              setDeleteTarget(task);
+            }}
+            onQuickAdd={handleQuickAdd}
+            onOpenDailyUpdate={(task) => {
+              if (!canModifyTask(authUser, task)) {
+                setActionError('Only the assigned user, Super Admin, or System Administrator can update this task.');
+                return;
+              }
+              setDailyUpdateTask(task);
+            }}
+          />
+        </>
       ) : (
         /* List View Mode */
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xs">
+        <div className="space-y-3">
+          {actionError && (
+            <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 rounded-xl text-xs font-semibold text-rose-700 dark:text-rose-300">
+              <div className="flex items-center gap-2">
+                <ShieldAlert className="w-4 h-4 shrink-0" />
+                <span>{actionError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActionError(null)}
+                className="text-rose-500 hover:text-rose-700 dark:hover:text-rose-200 font-bold cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xs">
           <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300">
             <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase tracking-wider text-[10px] font-bold border-b border-slate-100 dark:border-slate-800">
               <tr>
@@ -555,7 +615,9 @@ export const ProjectKanbanPage: React.FC = () => {
                       className="px-4 py-3"
                       onClick={(e) => {
                         e.stopPropagation();
-                        setDailyUpdateTask(task);
+                        if (canModifyTask(authUser, task)) {
+                          setDailyUpdateTask(task);
+                        }
                       }}
                     >
                       {task.todayUpdate ? (() => {
@@ -565,13 +627,15 @@ export const ProjectKanbanPage: React.FC = () => {
                             {meta.shortLabel} ({task.todayUpdate.progressPercent ?? 0}%)
                           </span>
                         );
-                      })() : (
+                      })() : canModifyTask(authUser, task) ? (
                         <button
                           type="button"
                           className="text-[11px] font-semibold text-[#5B4DB7] hover:underline cursor-pointer"
                         >
                           + Log Today
                         </button>
+                      ) : (
+                        <span className="text-[11px] text-slate-400 italic">View only</span>
                       )}
                     </td>
                     <td className="px-4 py-3 text-slate-500">
@@ -585,6 +649,7 @@ export const ProjectKanbanPage: React.FC = () => {
               )}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 

@@ -198,7 +198,7 @@ export const CreateFollowUpModal: React.FC<CreateFollowUpModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Follow-up Type *
+                Follow-up Type <span className="text-rose-500">*</span>
               </label>
               <select
                 value={type}
@@ -236,7 +236,7 @@ export const CreateFollowUpModal: React.FC<CreateFollowUpModalProps> = ({
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="font-semibold text-slate-700 dark:text-slate-300">
-                Purpose / Goal *
+                Purpose / Goal <span className="text-rose-500">*</span>
               </label>
               <span className="text-[10px] text-slate-400 dark:text-slate-500">
                 Choose a preset or type custom
@@ -269,7 +269,7 @@ export const CreateFollowUpModal: React.FC<CreateFollowUpModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Date *
+                Date <span className="text-rose-500">*</span>
               </label>
               <input
                 type="date"
@@ -282,7 +282,7 @@ export const CreateFollowUpModal: React.FC<CreateFollowUpModalProps> = ({
 
             <div>
               <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Time *
+                Time <span className="text-rose-500">*</span>
               </label>
               <input
                 type="time"
@@ -298,7 +298,7 @@ export const CreateFollowUpModal: React.FC<CreateFollowUpModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Assigned Employee *
+                Assigned Employee <span className="text-rose-500">*</span>
               </label>
               <EmployeeSelect
                 value={assignedTo}

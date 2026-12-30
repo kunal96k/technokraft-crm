@@ -284,17 +284,17 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
                     title="Designation / Role"
                   >
                     <Briefcase className="w-3.5 h-3.5 text-[#5B4DB7] dark:text-purple-400" />
-                    <span>{authUser?.role || user.role || user.designation || 'System Administrator'}</span>
+                    <span>{user.role || 'System Administrator'}</span>
                   </span>
 
                   {/* Secondary: Assigned CRM Access Role */}
-                  {(authUser?.accessRole || user.accessRole) && (
+                  {user.accessRole && (
                     <span
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
                       title="Assigned CRM Access Role"
                     >
                       <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                      <span>{authUser?.accessRole || user.accessRole}</span>
+                      <span>{user.accessRole}</span>
                     </span>
                   )}
                 </div>
@@ -643,7 +643,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
                       <div className="min-w-0">
                         <p className="text-[10px] text-slate-400">Designation / Role</p>
                         <p className="font-semibold text-slate-800 dark:text-slate-200 truncate">
-                          {authUser?.role || user.role || 'System Administrator'}
+                          {user.role || 'System Administrator'}
                         </p>
                       </div>
                     </div>
@@ -656,7 +656,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
                       <div className="min-w-0">
                         <p className="text-[10px] text-slate-400">Assigned CRM Access Role</p>
                         <p className="font-semibold text-slate-800 dark:text-slate-200 truncate">
-                          {authUser?.accessRole || user.accessRole || 'Employee'}
+                          {user.accessRole || 'Employee'}
                         </p>
                       </div>
                     </div>

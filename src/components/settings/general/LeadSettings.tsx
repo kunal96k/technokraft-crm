@@ -332,7 +332,7 @@ export const LeadSettings: React.FC<LeadSettingsProps> = ({
             <form onSubmit={handleAddStatus} className="space-y-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Status Title *
+                  Status Title <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -387,7 +387,7 @@ export const LeadSettings: React.FC<LeadSettingsProps> = ({
             <form onSubmit={handleAddSource} className="space-y-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Source Name *
+                  Source Name <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -429,7 +429,7 @@ export const LeadSettings: React.FC<LeadSettingsProps> = ({
             <form onSubmit={handleSaveEditSource} className="space-y-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Source Name *
+                  Source Name <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"

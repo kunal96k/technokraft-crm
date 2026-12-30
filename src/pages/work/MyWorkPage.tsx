@@ -43,7 +43,7 @@ import {
 import { TaskDetailsModal } from '../../components/projects/TaskDetailsModal';
 import { DailyTaskUpdateModal } from '../../components/projects/DailyTaskUpdateModal';
 import { PendingDailyUpdatesModal } from '../../components/projects/PendingDailyUpdatesModal';
-import { isSuperAdminOrSystemAdmin } from '../../utils/securityUtils';
+import { isSuperAdminOrSystemAdmin, canModifyTask } from '../../utils/securityUtils';
 
 export const MyWorkPage: React.FC = () => {
   const { user } = useAuth();
@@ -110,6 +110,11 @@ export const MyWorkPage: React.FC = () => {
     nextStatus: TaskStatus
   ) => {
     e.stopPropagation();
+    const targetTask = tasks.find((t) => t.id === taskId);
+    if (!targetTask || !canModifyTask(user, targetTask)) {
+      setError('Only the assigned user, Super Admin, or System Administrator can modify or move this task.');
+      return;
+    }
     try {
       // Optimistic update
       setTasks((prev) =>
@@ -120,6 +125,7 @@ export const MyWorkPage: React.FC = () => {
       fetchMyWorkSummary(employeeId).then((res) => setSummary(res)).catch(() => {});
     } catch (err: any) {
       console.error('Failed to change status:', err);
+      setError(err?.message || 'Failed to change task status');
       loadMyWork(); // rollback
     }
   };

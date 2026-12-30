@@ -3,6 +3,7 @@ import { useDroppable } from '@dnd-kit/core';
 import { Plus, Clock } from 'lucide-react';
 import { ProjectTaskRecord, TaskStatus } from '../../types/projects';
 import { DraggableProjectTaskCard } from './DraggableProjectTaskCard';
+import { ProjectTaskCard } from './ProjectTaskCard';
 
 export interface ProjectColumnDef {
   id: TaskStatus;
@@ -21,6 +22,7 @@ interface ProjectColumnProps {
   onDelete?: (task: ProjectTaskRecord) => void;
   onQuickAdd?: (status: TaskStatus) => void;
   onOpenDailyUpdate?: (task: ProjectTaskRecord) => void;
+  readOnly?: boolean;
 }
 
 export const ProjectColumn: React.FC<ProjectColumnProps> = ({
@@ -31,9 +33,11 @@ export const ProjectColumn: React.FC<ProjectColumnProps> = ({
   onDelete,
   onQuickAdd,
   onOpenDailyUpdate,
+  readOnly = false,
 }) => {
   const { setNodeRef, isOver } = useDroppable({
     id: column.id,
+    disabled: readOnly,
     data: { status: column.id },
   });
 
@@ -44,9 +48,9 @@ export const ProjectColumn: React.FC<ProjectColumnProps> = ({
 
   return (
     <div
-      ref={setNodeRef}
+      ref={readOnly ? undefined : setNodeRef}
       className={`flex flex-col w-[300px] shrink-0 h-full bg-slate-100/90 dark:bg-slate-900/90 rounded-2xl border transition-all duration-200 overflow-hidden ${
-        isOver
+        !readOnly && isOver
           ? 'border-[#5B4DB7] ring-2 ring-[#5B4DB7]/30 bg-purple-50/20 dark:bg-purple-950/20 shadow-md'
           : 'border-slate-200/80 dark:border-slate-800 shadow-2xs'
       }`}
@@ -67,14 +71,16 @@ export const ProjectColumn: React.FC<ProjectColumnProps> = ({
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => onQuickAdd?.(column.id)}
-          title={`Add Task to ${column.name}`}
-          className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-white dark:hover:bg-slate-800 transition-colors cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-        </button>
+        {!readOnly && onQuickAdd && (
+          <button
+            type="button"
+            onClick={() => onQuickAdd(column.id)}
+            title={`Add Task to ${column.name}`}
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-white dark:hover:bg-slate-800 transition-colors cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+          </button>
+        )}
       </div>
 
       {/* Sub-header: Column Hours & Counts */}
@@ -93,26 +99,37 @@ export const ProjectColumn: React.FC<ProjectColumnProps> = ({
         {tasks.length === 0 ? (
           <div className="flex flex-col justify-center items-center rounded-xl border border-dashed border-slate-300/80 dark:border-slate-800 p-6 text-center min-h-[140px] text-slate-400 dark:text-slate-500 text-xs">
             <p className="font-medium">No tasks in {column.name}</p>
-            <button
-              type="button"
-              onClick={() => onQuickAdd?.(column.id)}
-              className="mt-2 text-[11px] font-semibold text-[#5B4DB7] dark:text-purple-300 hover:underline inline-flex items-center gap-1"
-            >
-              <Plus className="w-3 h-3" />
-              <span>Add Task</span>
-            </button>
+            {!readOnly && onQuickAdd && (
+              <button
+                type="button"
+                onClick={() => onQuickAdd(column.id)}
+                className="mt-2 text-[11px] font-semibold text-[#5B4DB7] dark:text-purple-300 hover:underline inline-flex items-center gap-1"
+              >
+                <Plus className="w-3 h-3" />
+                <span>Add Task</span>
+              </button>
+            )}
           </div>
         ) : (
-          tasks.map((task) => (
-            <DraggableProjectTaskCard
-              key={task.id}
-              task={task}
-              onSelectTask={onSelectTask}
-              onMoveStage={onMoveStage}
-              onDelete={onDelete}
-              onOpenDailyUpdate={onOpenDailyUpdate}
-            />
-          ))
+          tasks.map((task) =>
+            readOnly ? (
+              <ProjectTaskCard
+                key={task.id}
+                task={task}
+                onSelectTask={onSelectTask}
+                readOnly={true}
+              />
+            ) : (
+              <DraggableProjectTaskCard
+                key={task.id}
+                task={task}
+                onSelectTask={onSelectTask}
+                onMoveStage={onMoveStage}
+                onDelete={onDelete}
+                onOpenDailyUpdate={onOpenDailyUpdate}
+              />
+            )
+          )
         )}
       </div>
     </div>

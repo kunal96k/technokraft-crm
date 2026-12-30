@@ -19,10 +19,13 @@ import {
   UserCheck,
   Zap,
   ClipboardCheck,
+  Lock,
 } from 'lucide-react';
 import { ProjectTaskRecord, TaskStatus, TaskPriority, TaskType } from '../../types/projects';
 import { EmployeeAvatar } from '../common/EmployeeAvatar';
 import { getUpdateTypeMeta } from '../../services/dailyTaskUpdateService';
+import { useAuth } from '../../context/AuthContext';
+import { canModifyTask } from '../../utils/securityUtils';
 
 interface ProjectTaskCardProps {
   task: ProjectTaskRecord;
@@ -30,6 +33,8 @@ interface ProjectTaskCardProps {
   onMoveStage?: (id: number, newStage: TaskStatus, defectNotes?: string) => void;
   onDelete?: (task: ProjectTaskRecord) => void;
   onOpenDailyUpdate?: (task: ProjectTaskRecord) => void;
+  canModify?: boolean;
+  readOnly?: boolean;
   isDragging?: boolean;
   isDragOverlay?: boolean;
   dragHandleProps?: Record<string, any>;
@@ -52,10 +57,15 @@ export const ProjectTaskCard: React.FC<ProjectTaskCardProps> = ({
   onMoveStage,
   onDelete,
   onOpenDailyUpdate,
+  canModify,
+  readOnly = false,
   isDragging = false,
   isDragOverlay = false,
   dragHandleProps,
 }) => {
+  const { user: authUser } = useAuth();
+  const isStrictReadOnly = Boolean(readOnly);
+  const canEditTask = !isStrictReadOnly && (canModify ?? canModifyTask(authUser, task));
   const [showMenu, setShowMenu] = useState(false);
   const [showStageSubmenu, setShowStageSubmenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -124,6 +134,7 @@ export const ProjectTaskCard: React.FC<ProjectTaskCardProps> = ({
 
   const handleAdvance = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (!canEditTask) return;
     if (canMoveForward && onMoveStage) {
       onMoveStage(task.id, ALL_STATUSES[curIdx + 1].id);
     }
@@ -131,6 +142,7 @@ export const ProjectTaskCard: React.FC<ProjectTaskCardProps> = ({
 
   const handleStepBack = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (!canEditTask) return;
     if (canMoveBack && onMoveStage) {
       onMoveStage(task.id, ALL_STATUSES[curIdx - 1].id);
     }
@@ -162,15 +174,27 @@ export const ProjectTaskCard: React.FC<ProjectTaskCardProps> = ({
       {/* Top Bar: Drag Handle, Type & Key, Priority, 3-dot Menu */}
       <div className="flex items-center justify-between gap-1 mb-2">
         <div className="flex items-center gap-1.5 min-w-0">
-          {/* Drag Handle */}
-          <div
-            {...dragHandleProps}
-            onClick={(e) => e.stopPropagation()}
-            className="cursor-grab active:cursor-grabbing p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded transition-colors -ml-1"
-            title="Drag to reorder or move stage"
-          >
-            <GripVertical className="w-3.5 h-3.5" />
-          </div>
+          {/* Drag Handle (only for owner / Super Admin / System Administrator; hidden cleanly in readOnly mode) */}
+          {!isStrictReadOnly && (
+            canEditTask ? (
+              <div
+                {...dragHandleProps}
+                onClick={(e) => e.stopPropagation()}
+                className="cursor-grab active:cursor-grabbing p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded transition-colors -ml-1"
+                title="Drag to reorder or move stage"
+              >
+                <GripVertical className="w-3.5 h-3.5" />
+              </div>
+            ) : (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="p-0.5 text-slate-300 dark:text-slate-600 cursor-not-allowed -ml-1"
+                title="View only — only the assigned user, Super Admin, or System Administrator can edit or move this task"
+              >
+                <Lock className="w-3 h-3" />
+              </div>
+            )
+          )}
 
           {getTaskTypeIcon(task.taskType)}
 
@@ -182,108 +206,112 @@ export const ProjectTaskCard: React.FC<ProjectTaskCardProps> = ({
         <div className="flex items-center gap-1 shrink-0">
           {getPriorityBadge(task.priority)}
 
-          {/* Context 3-dot Menu */}
-          <div className="relative" ref={menuRef}>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setShowMenu(!showMenu);
-                setShowStageSubmenu(false);
-              }}
-              className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
-            >
-              <MoreVertical className="w-3.5 h-3.5" />
-            </button>
-
-            {showMenu && (
-              <div
-                onClick={(e) => e.stopPropagation()}
-                className="absolute right-0 top-full mt-1 w-48 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 py-1 z-30 text-xs animate-in fade-in zoom-in-95 duration-100 font-medium"
+          {/* Context 3-dot Menu (omitted cleanly in strict readOnly portal mode without action buttons) */}
+          {!isStrictReadOnly && (
+            <div className="relative" ref={menuRef}>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowMenu(!showMenu);
+                  setShowStageSubmenu(false);
+                }}
+                className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
               >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowMenu(false);
-                    onSelectTask?.(task);
-                  }}
-                  className="w-full px-3 py-1.5 text-left text-slate-700 dark:text-slate-200 hover:bg-purple-50 dark:hover:bg-slate-700 flex items-center gap-2"
-                >
-                  <Eye className="w-3.5 h-3.5 text-[#5B4DB7]" />
-                  <span>View / Edit Details</span>
-                </button>
+                <MoreVertical className="w-3.5 h-3.5" />
+              </button>
 
-                {onOpenDailyUpdate && (
+              {showMenu && (
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="absolute right-0 top-full mt-1 w-48 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 py-1 z-30 text-xs animate-in fade-in zoom-in-95 duration-100 font-medium"
+                >
                   <button
                     type="button"
                     onClick={() => {
                       setShowMenu(false);
-                      onOpenDailyUpdate(task);
+                      onSelectTask?.(task);
                     }}
-                    className="w-full px-3 py-1.5 text-left text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-slate-700 flex items-center gap-2"
+                    className="w-full px-3 py-1.5 text-left text-slate-700 dark:text-slate-200 hover:bg-purple-50 dark:hover:bg-slate-700 flex items-center gap-2"
                   >
-                    <ClipboardCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                    <span>{task.todayUpdate ? 'Edit Today’s Update' : 'Log Today’s Update'}</span>
-                  </button>
-                )}
-
-                {/* Move Stage Submenu Trigger */}
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setShowStageSubmenu(!showStageSubmenu)}
-                    className="w-full px-3 py-1.5 text-left text-slate-700 dark:text-slate-200 hover:bg-purple-50 dark:hover:bg-slate-700 flex items-center justify-between"
-                  >
-                    <div className="flex items-center gap-2">
-                      <ArrowRight className="w-3.5 h-3.5 text-blue-500" />
-                      <span>Move to Stage</span>
-                    </div>
-                    <ChevronRight className="w-3 h-3 text-slate-400" />
+                    <Eye className="w-3.5 h-3.5 text-[#5B4DB7]" />
+                    <span>{canEditTask ? 'View / Edit Details' : 'View Details'}</span>
                   </button>
 
-                  {showStageSubmenu && (
-                    <div className="absolute right-full top-0 mr-1 w-44 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 py-1 z-40 max-h-56 overflow-y-auto">
-                      {ALL_STATUSES.map((stg) => (
-                        <button
-                          key={stg.id}
-                          type="button"
-                          onClick={() => {
-                            setShowMenu(false);
-                            setShowStageSubmenu(false);
-                            onMoveStage?.(task.id, stg.id);
-                          }}
-                          className={`w-full px-3 py-1.5 text-left text-[11px] hover:bg-purple-50 dark:hover:bg-slate-700 flex items-center justify-between ${
-                            task.status === stg.id
-                              ? 'font-bold text-[#5B4DB7] dark:text-purple-300'
-                              : 'text-slate-700 dark:text-slate-300'
-                          }`}
-                        >
-                          <span>{stg.label}</span>
-                          {task.status === stg.id && <Check className="w-3 h-3" />}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {onDelete && (
-                  <div className="border-t border-slate-100 dark:border-slate-700 mt-1 pt-1">
+                  {canEditTask && onOpenDailyUpdate && (
                     <button
                       type="button"
                       onClick={() => {
                         setShowMenu(false);
-                        onDelete(task);
+                        onOpenDailyUpdate(task);
                       }}
-                      className="w-full px-3 py-1.5 text-left text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center gap-2"
+                      className="w-full px-3 py-1.5 text-left text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-slate-700 flex items-center gap-2"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Delete Task</span>
+                      <ClipboardCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                      <span>{task.todayUpdate ? 'Edit Today’s Update' : 'Log Today’s Update'}</span>
                     </button>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+                  )}
+
+                  {/* Move Stage Submenu Trigger (Owner / Super Admin / System Admin only) */}
+                  {canEditTask && (
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => setShowStageSubmenu(!showStageSubmenu)}
+                        className="w-full px-3 py-1.5 text-left text-slate-700 dark:text-slate-200 hover:bg-purple-50 dark:hover:bg-slate-700 flex items-center justify-between"
+                      >
+                        <div className="flex items-center gap-2">
+                          <ArrowRight className="w-3.5 h-3.5 text-blue-500" />
+                          <span>Move to Stage</span>
+                        </div>
+                        <ChevronRight className="w-3 h-3 text-slate-400" />
+                      </button>
+
+                      {showStageSubmenu && (
+                        <div className="absolute right-full top-0 mr-1 w-44 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 py-1 z-40 max-h-56 overflow-y-auto">
+                          {ALL_STATUSES.map((stg) => (
+                            <button
+                              key={stg.id}
+                              type="button"
+                              onClick={() => {
+                                setShowMenu(false);
+                                setShowStageSubmenu(false);
+                                onMoveStage?.(task.id, stg.id);
+                              }}
+                              className={`w-full px-3 py-1.5 text-left text-[11px] hover:bg-purple-50 dark:hover:bg-slate-700 flex items-center justify-between ${
+                                task.status === stg.id
+                                  ? 'font-bold text-[#5B4DB7] dark:text-purple-300'
+                                  : 'text-slate-700 dark:text-slate-300'
+                              }`}
+                            >
+                              <span>{stg.label}</span>
+                              {task.status === stg.id && <Check className="w-3 h-3" />}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {canEditTask && onDelete && (
+                    <div className="border-t border-slate-100 dark:border-slate-700 mt-1 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowMenu(false);
+                          onDelete(task);
+                        }}
+                        className="w-full px-3 py-1.5 text-left text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center gap-2"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete Task</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -426,34 +454,46 @@ export const ProjectTaskCard: React.FC<ProjectTaskCardProps> = ({
         </div>
       </div>
 
-      {/* Hover Step Controls (Bottom Bar) */}
-      <div className="pt-2 mt-1.5 border-t border-slate-100 dark:border-slate-700/40 flex items-center justify-between opacity-80 group-hover:opacity-100 transition-opacity text-[10px]">
-        {canMoveBack ? (
-          <button
-            type="button"
-            onClick={handleStepBack}
-            className="flex items-center gap-0.5 text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 font-semibold cursor-pointer transition-colors"
-            title={`Step back to ${ALL_STATUSES[curIdx - 1]?.label}`}
-          >
-            <ChevronLeft className="w-3 h-3" />
-            <span>Back</span>
-          </button>
-        ) : (
-          <span />
-        )}
+      {/* Hover Step Controls (Bottom Bar) — omitted in strict readOnly portal mode without action buttons */}
+      {isStrictReadOnly ? null : canEditTask ? (
+        <div className="pt-2 mt-1.5 border-t border-slate-100 dark:border-slate-700/40 flex items-center justify-between opacity-80 group-hover:opacity-100 transition-opacity text-[10px]">
+          {canMoveBack ? (
+            <button
+              type="button"
+              onClick={handleStepBack}
+              className="flex items-center gap-0.5 text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 font-semibold cursor-pointer transition-colors"
+              title={`Step back to ${ALL_STATUSES[curIdx - 1]?.label}`}
+            >
+              <ChevronLeft className="w-3 h-3" />
+              <span>Back</span>
+            </button>
+          ) : (
+            <span />
+          )}
 
-        {canMoveForward && (
-          <button
-            type="button"
-            onClick={handleAdvance}
-            className="flex items-center gap-0.5 text-[#5B4DB7] dark:text-purple-300 hover:text-[#4E41A2] font-bold cursor-pointer transition-colors ml-auto"
-            title={`Advance to ${ALL_STATUSES[curIdx + 1]?.label}`}
+          {canMoveForward && (
+            <button
+              type="button"
+              onClick={handleAdvance}
+              className="flex items-center gap-0.5 text-[#5B4DB7] dark:text-purple-300 hover:text-[#4E41A2] font-bold cursor-pointer transition-colors ml-auto"
+              title={`Advance to ${ALL_STATUSES[curIdx + 1]?.label}`}
+            >
+              <span>Advance</span>
+              <ChevronRight className="w-3 h-3" />
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="pt-2 mt-1.5 border-t border-slate-100 dark:border-slate-700/40 flex items-center justify-between text-[10px]">
+          <span
+            className="inline-flex items-center gap-1 text-slate-400 dark:text-slate-500 font-medium truncate"
+            title="Only the assigned user, Super Admin, or System Administrator can modify this task"
           >
-            <span>Advance</span>
-            <ChevronRight className="w-3 h-3" />
-          </button>
-        )}
-      </div>
+            <Lock className="w-2.5 h-2.5 shrink-0" />
+            <span className="truncate">View Only • {task.assigneeName || 'Unassigned'}</span>
+          </span>
+        </div>
+      )}
     </div>
   );
 };

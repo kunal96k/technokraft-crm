@@ -126,7 +126,7 @@ export const RescheduleFollowUpModal: React.FC<RescheduleFollowUpModalProps> = (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                New Date *
+                New Date <span className="text-rose-500">*</span>
               </label>
               <input
                 type="date"
@@ -139,7 +139,7 @@ export const RescheduleFollowUpModal: React.FC<RescheduleFollowUpModalProps> = (
 
             <div>
               <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                New Time *
+                New Time <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
@@ -155,7 +155,7 @@ export const RescheduleFollowUpModal: React.FC<RescheduleFollowUpModalProps> = (
           {/* Reschedule Reason */}
           <div>
             <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Reschedule Reason *
+              Reschedule Reason <span className="text-rose-500">*</span>
             </label>
             <select
               value={reason}

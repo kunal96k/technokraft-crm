@@ -172,7 +172,7 @@ export async function fetchMappedInternsForAdmin(
     size: params.size ?? 25,
   });
   const res = await authFetch(`${COLLEGES_URL}/${collegeId}/interns${qs}`);
-  const data = await handleJson<any>(res, 'Failed to load mapped interns');
+  const data = await handleJson<any>(res, 'Failed to load college interns');
   return normalizePageResponse<CollegeInternDTO>(data, params.size ?? 25);
 }
 
@@ -293,8 +293,20 @@ export async function fetchCollegeAuditLogs(params: {
 
 // ==================== COLLEGE AUTHORITY: READ-ONLY PORTAL ====================
 
-export async function fetchPortalDashboard(): Promise<CollegeDashboardDTO> {
-  const res = await authFetch(`${PORTAL_URL}/dashboard`);
+export async function fetchPortalDashboard(params: {
+  status?: string;
+  department?: string;
+  academicYear?: string;
+  workMode?: string;
+  search?: string;
+} = {}): Promise<CollegeDashboardDTO> {
+  const qs = new URLSearchParams();
+  qs.set('status', params.status?.trim() || 'Active');
+  if (params.department && params.department !== 'ALL') qs.set('department', params.department);
+  if (params.academicYear && params.academicYear !== 'ALL') qs.set('academicYear', params.academicYear);
+  if (params.workMode && params.workMode !== 'ALL') qs.set('workMode', params.workMode);
+  if (params.search && params.search.trim()) qs.set('search', params.search.trim());
+  const res = await authFetch(`${PORTAL_URL}/dashboard?${qs.toString()}`);
   return handleJson<CollegeDashboardDTO>(res, 'Failed to load college portal dashboard');
 }
 
@@ -304,8 +316,12 @@ export async function fetchPortalInterns(params: {
   academicYear?: string;
   status?: string;
 } = {}): Promise<CollegeInternDTO[]> {
-  const qs = buildQuery(params);
-  const res = await authFetch(`${PORTAL_URL}/interns${qs}`);
+  const qs = new URLSearchParams();
+  qs.set('status', params.status?.trim() || 'Active');
+  if (params.search && params.search.trim()) qs.set('search', params.search.trim());
+  if (params.department && params.department !== 'ALL') qs.set('department', params.department);
+  if (params.academicYear && params.academicYear !== 'ALL') qs.set('academicYear', params.academicYear);
+  const res = await authFetch(`${PORTAL_URL}/interns?${qs.toString()}`);
   return handleJson<CollegeInternDTO[]>(res, 'Failed to load college interns');
 }
 
@@ -318,11 +334,26 @@ export async function fetchPortalKanban(params: {
   projectId?: number | string;
   internId?: number | string;
   status?: string;
+  accountStatus?: string;
   search?: string;
 } = {}): Promise<CollegeKanbanBoardDTO> {
-  const qs = buildQuery(params);
-  const res = await authFetch(`${PORTAL_URL}/kanban${qs}`);
+  const qs = new URLSearchParams();
+  qs.set('accountStatus', params.accountStatus?.trim() || 'Active');
+  if (params.projectId !== undefined && params.projectId !== '' && params.projectId !== 'ALL') {
+    qs.set('projectId', String(params.projectId));
+  }
+  if (params.internId !== undefined && params.internId !== '' && params.internId !== 'ALL') {
+    qs.set('internId', String(params.internId));
+  }
+  if (params.status && params.status !== 'ALL') qs.set('status', params.status);
+  if (params.search && params.search.trim()) qs.set('search', params.search.trim());
+  const res = await authFetch(`${PORTAL_URL}/kanban?${qs.toString()}`);
   return handleJson<CollegeKanbanBoardDTO>(res, 'Failed to load intern Kanban board');
+}
+
+export async function fetchPortalTaskDetails(taskId: number | string): Promise<any> {
+  const res = await authFetch(`${PORTAL_URL}/kanban/tasks/${taskId}`);
+  return handleJson<any>(res, 'Failed to load task details');
 }
 
 export async function fetchPortalDailyUpdates(params: {
@@ -335,10 +366,28 @@ export async function fetchPortalDailyUpdates(params: {
   updateType?: string;
   taskStatus?: string;
   complianceFilter?: string;
+  accountStatus?: string;
   search?: string;
 } = {}): Promise<any> {
-  const qs = buildQuery(params);
-  const res = await authFetch(`${PORTAL_URL}/daily-updates${qs}`);
+  const qs = new URLSearchParams();
+  qs.set('accountStatus', params.accountStatus?.trim() || 'Active');
+  if (params.datePreset) qs.set('datePreset', params.datePreset);
+  if (params.dateFrom) qs.set('dateFrom', params.dateFrom);
+  if (params.dateTo) qs.set('dateTo', params.dateTo);
+  if (params.internId !== undefined && params.internId !== '' && params.internId !== 'ALL') {
+    qs.set('internId', String(params.internId));
+  }
+  if (params.projectId !== undefined && params.projectId !== '' && params.projectId !== 'ALL') {
+    qs.set('projectId', String(params.projectId));
+  }
+  if (params.department && params.department !== 'ALL') qs.set('department', params.department);
+  if (params.updateType && params.updateType !== 'ALL') qs.set('updateType', params.updateType);
+  if (params.taskStatus && params.taskStatus !== 'ALL') qs.set('taskStatus', params.taskStatus);
+  if (params.complianceFilter && params.complianceFilter !== 'ALL') {
+    qs.set('complianceFilter', params.complianceFilter);
+  }
+  if (params.search && params.search.trim()) qs.set('search', params.search.trim());
+  const res = await authFetch(`${PORTAL_URL}/daily-updates?${qs.toString()}`);
   return handleJson<any>(res, 'Failed to load intern daily task updates');
 }
 
@@ -349,10 +398,21 @@ export async function fetchPortalAttendance(params: {
   internId?: number | string;
   department?: string;
   status?: string;
+  accountStatus?: string;
   search?: string;
 } = {}): Promise<any[]> {
-  const qs = buildQuery(params);
-  const res = await authFetch(`${PORTAL_URL}/attendance${qs}`);
+  const qs = new URLSearchParams();
+  qs.set('accountStatus', params.accountStatus?.trim() || 'Active');
+  if (params.datePreset) qs.set('datePreset', params.datePreset);
+  if (params.startDate) qs.set('startDate', params.startDate);
+  if (params.endDate) qs.set('endDate', params.endDate);
+  if (params.internId !== undefined && params.internId !== '' && params.internId !== 'ALL') {
+    qs.set('internId', String(params.internId));
+  }
+  if (params.department && params.department !== 'ALL') qs.set('department', params.department);
+  if (params.status && params.status !== 'ALL') qs.set('status', params.status);
+  if (params.search && params.search.trim()) qs.set('search', params.search.trim());
+  const res = await authFetch(`${PORTAL_URL}/attendance?${qs.toString()}`);
   return handleJson<any[]>(res, 'Failed to load intern attendance records');
 }
 
@@ -362,9 +422,18 @@ export async function fetchPortalAttendancePercentages(params: {
   joiningToDate?: boolean;
   department?: string;
   internId?: number | string;
+  accountStatus?: string;
 } = {}): Promise<any[]> {
-  const qs = buildQuery(params);
-  const res = await authFetch(`${PORTAL_URL}/attendance/percentages${qs}`);
+  const qs = new URLSearchParams();
+  qs.set('accountStatus', params.accountStatus?.trim() || 'Active');
+  if (params.startDate) qs.set('startDate', params.startDate);
+  if (params.endDate) qs.set('endDate', params.endDate);
+  if (params.joiningToDate !== undefined) qs.set('joiningToDate', String(params.joiningToDate));
+  if (params.department && params.department !== 'ALL') qs.set('department', params.department);
+  if (params.internId !== undefined && params.internId !== '' && params.internId !== 'ALL') {
+    qs.set('internId', String(params.internId));
+  }
+  const res = await authFetch(`${PORTAL_URL}/attendance/percentages?${qs.toString()}`);
   return handleJson<any[]>(res, 'Failed to load intern attendance percentages');
 }
 
@@ -379,8 +448,14 @@ export async function fetchPortalReports(params: {
   endDate?: string;
   joiningToDate?: boolean;
   department?: string;
+  accountStatus?: string;
 } = {}): Promise<CollegeReportRowDTO[]> {
-  const qs = buildQuery(params);
-  const res = await authFetch(`${PORTAL_URL}/reports${qs}`);
+  const qs = new URLSearchParams();
+  qs.set('accountStatus', params.accountStatus?.trim() || 'Active');
+  if (params.startDate) qs.set('startDate', params.startDate);
+  if (params.endDate) qs.set('endDate', params.endDate);
+  if (params.joiningToDate !== undefined) qs.set('joiningToDate', String(params.joiningToDate));
+  if (params.department && params.department !== 'ALL') qs.set('department', params.department);
+  const res = await authFetch(`${PORTAL_URL}/reports?${qs.toString()}`);
   return handleJson<CollegeReportRowDTO[]>(res, 'Failed to load college reports');
 }

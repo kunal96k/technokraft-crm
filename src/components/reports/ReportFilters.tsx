@@ -11,6 +11,8 @@ interface ReportFiltersProps {
   onTeamChange: (team: string) => void;
   selectedScope: RoleScope;
   onScopeChange: (scope: RoleScope) => void;
+  accountStatus?: string;
+  onAccountStatusChange?: (status: string) => void;
   // Optional Analytics filters
   selectedSource?: string;
   onSourceChange?: (src: string) => void;
@@ -71,6 +73,8 @@ export const ReportFilters: React.FC<ReportFiltersProps> = ({
   onTeamChange,
   selectedScope,
   onScopeChange,
+  accountStatus = 'Active',
+  onAccountStatusChange,
   selectedSource,
   onSourceChange,
   selectedService,
@@ -95,6 +99,7 @@ export const ReportFilters: React.FC<ReportFiltersProps> = ({
     selectedEmployee !== 'All Employees' ||
     selectedTeam !== 'All Teams' ||
     selectedScope !== 'Company Overview' ||
+    accountStatus !== 'Active' ||
     (isAnalytics &&
       ((selectedSource && selectedSource !== 'All Sources') ||
         (selectedService && selectedService !== 'All Services') ||
@@ -107,6 +112,7 @@ export const ReportFilters: React.FC<ReportFiltersProps> = ({
       onEmployeeChange('All Employees');
       onTeamChange('All Teams');
       onScopeChange('Company Overview');
+      if (onAccountStatusChange) onAccountStatusChange('Active');
       if (onSourceChange) onSourceChange('All Sources');
       if (onServiceChange) onServiceChange('All Services');
       if (onStatusChange) onStatusChange('All Statuses');
@@ -255,6 +261,34 @@ export const ReportFilters: React.FC<ReportFiltersProps> = ({
           )}
 
           {/* Reset Filters Action */}
+          {onAccountStatusChange && (
+            <div>
+              <label className="block text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500 mb-1.5 tracking-wider">
+                Staff Account Status
+              </label>
+              <div className="relative">
+                <select
+                  value={accountStatus}
+                  onChange={(e) => {
+                    onAccountStatusChange(e.target.value);
+                    onEmployeeChange('All Employees');
+                  }}
+                  aria-label="Filter by Staff Account Status"
+                  className="h-9 w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 rounded-lg pl-3 pr-8 text-xs text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]/20 focus:border-[#5B4DB7] dark:focus:border-purple-500 shadow-2xs appearance-none transition-all cursor-pointer"
+                >
+                  <option value="Active">Active Staff (Default)</option>
+                  <option value="active_pool">Active &amp; On Leave</option>
+                  <option value="On Leave">On Leave</option>
+                  <option value="Completed">Completed</option>
+                  <option value="Inactive">Deactivated / Inactive</option>
+                  <option value="Suspended">Suspended</option>
+                  <option value="ALL">All Staff</option>
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+              </div>
+            </div>
+          )}
+
           <div>
             <button
               type="button"
@@ -286,6 +320,7 @@ export const ReportFilters: React.FC<ReportFiltersProps> = ({
               placeholder="All Employees"
               showAllOption="All Employees"
               allowEmpty={true}
+              includeInactive={accountStatus !== 'Active'}
               className="h-9 w-full bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-xs shadow-2xs"
             />
           </div>
@@ -310,6 +345,34 @@ export const ReportFilters: React.FC<ReportFiltersProps> = ({
               <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
             </div>
           </div>
+
+          {onAccountStatusChange && (
+            <div className="w-full sm:w-52 min-w-0">
+              <label className="block text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500 mb-1.5 tracking-wider">
+                Staff Account Status
+              </label>
+              <div className="relative">
+                <select
+                  value={accountStatus}
+                  onChange={(e) => {
+                    onAccountStatusChange(e.target.value);
+                    onEmployeeChange('All Employees');
+                  }}
+                  aria-label="Filter by Staff Account Status"
+                  className="h-9 w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 rounded-lg pl-3 pr-8 text-xs text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]/20 focus:border-[#5B4DB7] dark:focus:border-purple-500 shadow-2xs appearance-none transition-all cursor-pointer"
+                >
+                  <option value="Active">Active Staff (Default)</option>
+                  <option value="active_pool">Active &amp; On Leave</option>
+                  <option value="On Leave">On Leave</option>
+                  <option value="Completed">Completed</option>
+                  <option value="Inactive">Deactivated / Inactive</option>
+                  <option value="Suspended">Suspended</option>
+                  <option value="ALL">All Staff</option>
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+              </div>
+            </div>
+          )}
 
           {/* Reset Filters Button */}
           <div className="shrink-0 w-full sm:w-auto">

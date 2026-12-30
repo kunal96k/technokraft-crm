@@ -267,28 +267,52 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                    Live Working Time:
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 font-mono">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                      {liveWorking.formatted}
-                    </span>
-                  </div>
-                </div>
+                {isCollegePortal ? (
+                  <>
+                    <div className="flex items-center justify-between text-xs gap-2">
+                      <span className="text-slate-500 dark:text-slate-400 font-medium shrink-0">Partner College:</span>
+                      <span className="font-semibold text-[#5B4DB7] dark:text-purple-300 truncate text-right">
+                        {user?.collegeName || 'Partner College'}
+                        {user?.collegeCode ? ` (${user.collegeCode})` : ''}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-500 dark:text-slate-400 font-medium">Portal Session:</span>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-purple-100 dark:bg-purple-950/60 text-[#5B4DB7] dark:text-purple-300">
+                        {user?.collegeDesignation || user?.role || 'College Authority'}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-500 dark:text-slate-400 font-medium flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                        Live Working Time:
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 font-mono">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                          {liveWorking.formatted}
+                        </span>
+                      </div>
+                    </div>
 
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-500 dark:text-slate-400 font-medium">Today&apos;s Break Time:</span>
-                  <span className="font-semibold text-amber-700 dark:text-amber-400 font-mono">
-                    {user?.todayBreakTime && user.todayBreakTime !== '---' ? user.todayBreakTime : '0m'}
-                  </span>
-                </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-500 dark:text-slate-400 font-medium">Today&apos;s Break Time:</span>
+                      <span className="font-semibold text-amber-700 dark:text-amber-400 font-mono">
+                        {user?.todayBreakTime && user.todayBreakTime !== '---' ? user.todayBreakTime : '0m'}
+                      </span>
+                    </div>
+                  </>
+                )}
 
                 <div className="pt-2 border-t border-slate-200/60 dark:border-slate-700/60 text-[11px] text-slate-400 dark:text-slate-500">
-                  Status upon sign out: <strong className="text-rose-600 dark:text-rose-400">Logged Out</strong>
+                  {isCollegePortal ? (
+                    <>Portal session upon sign out: <strong className="text-rose-600 dark:text-rose-400">Closed &amp; Audited</strong></>
+                  ) : (
+                    <>Status upon sign out: <strong className="text-rose-600 dark:text-rose-400">Logged Out</strong></>
+                  )}
                 </div>
               </div>
             </div>

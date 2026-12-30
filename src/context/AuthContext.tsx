@@ -7,6 +7,11 @@ import {
   UpdateProfilePayload,
 } from '../types/auth';
 import * as authService from '../services/authService';
+import { isCollegePortalUser } from '../utils/securityUtils';
+
+function isCollegeAccountSession(user?: AuthUser | null, token?: string | null): boolean {
+  return isCollegePortalUser(user) || Boolean(token && token.startsWith('tk_clg_'));
+}
 
 interface AuthContextType {
   user: AuthUser | null;
@@ -46,11 +51,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       // Check if session belongs to a previous Indian Time Zone (Asia/Kolkata) date
-      // College Authority accounts do not run on employee attendance shifts
+      // College Authority accounts do not run on employee working-day shifts (never 11:59 PM EOD auto-logout)
       const storedUser = authService.getStoredUser();
+      const isStoredCollege = isCollegeAccountSession(storedUser, storedToken);
       const sessionISTDate = authService.getStoredISTDate();
       const currentISTDate = authService.getISTDateString();
-      if (storedUser?.userType !== 'COLLEGE_USER' && sessionISTDate && sessionISTDate !== currentISTDate) {
+      if (!isStoredCollege && sessionISTDate && sessionISTDate !== currentISTDate) {
         console.warn(`[AuthContext] Session expired: day completed in Asia/Kolkata (stored=${sessionISTDate}, current=${currentISTDate}). Auto logging out.`);
         sessionStorage.setItem(authService.LOGOUT_REASON_KEY, 'eod_auto_logout');
         authService.clearStoredAuth();
@@ -64,13 +70,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       try {
         const freshUser = await authService.getCurrentUser(storedToken);
+        const isCollegeAccount = isStoredCollege || isCollegeAccountSession(freshUser, storedToken);
         if (mounted) {
           if (freshUser && freshUser.workStatus?.toLowerCase() !== 'logged out') {
             setUser(freshUser);
             setToken(storedToken);
           } else {
-            console.warn('[AuthContext] Session closed or employee marked as Logged Out. Clearing credentials.');
-            sessionStorage.setItem(authService.LOGOUT_REASON_KEY, 'eod_auto_logout');
+            console.warn('[AuthContext] Session closed or user marked as Logged Out. Clearing credentials.');
+            sessionStorage.setItem(
+              authService.LOGOUT_REASON_KEY,
+              isCollegeAccount ? 'college_session_closed' : 'eod_auto_logout'
+            );
             authService.clearStoredAuth();
             setUser(null);
             setToken(null);
@@ -92,16 +102,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     checkAuth();
 
     // 1. Midnight Watcher for Indian Standard Time (Asia/Kolkata)
-    // Runs every 10 seconds to detect 23:59:59 -> 00:00:00 IST rollover
+    // Runs every 10 seconds to detect 23:59:59 -> 00:00:00 IST rollover (Employee CRM only)
     const checkMidnightIST = () => {
       const currentToken = authService.getStoredToken();
       if (!currentToken) return;
 
       const storedUser = authService.getStoredUser();
+      if (isCollegeAccountSession(storedUser, currentToken)) return;
+
       const storedISTDate = authService.getStoredISTDate();
       const currentISTDate = authService.getISTDateString();
 
-      if (storedUser?.userType !== 'COLLEGE_USER' && storedISTDate && storedISTDate !== currentISTDate) {
+      if (storedISTDate && storedISTDate !== currentISTDate) {
         console.warn(`[AuthContext] Working day completed in Asia/Kolkata timezone (stored=${storedISTDate}, current=${currentISTDate}). Auto-logging out.`);
         sessionStorage.setItem(authService.LOGOUT_REASON_KEY, 'eod_auto_logout');
         authService.clearStoredAuth();
@@ -120,17 +132,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const currentToken = authService.getStoredToken();
       if (!currentToken || document.visibilityState === 'hidden') return;
 
+      const storedUser = authService.getStoredUser();
       try {
         const freshUser = await authService.getCurrentUser(currentToken);
+        const isCollegeAccount =
+          isCollegeAccountSession(storedUser, currentToken) ||
+          isCollegeAccountSession(freshUser, currentToken);
         if (!freshUser || freshUser.workStatus?.toLowerCase() === 'logged out') {
           console.warn('[AuthContext] Periodic check detected inactive or logged out session.');
-          sessionStorage.setItem(authService.LOGOUT_REASON_KEY, 'eod_auto_logout');
+          const reason = isCollegeAccount ? 'college_session_closed' : 'eod_auto_logout';
+          sessionStorage.setItem(authService.LOGOUT_REASON_KEY, reason);
           authService.clearStoredAuth();
           if (mounted) {
             setUser(null);
             setToken(null);
           }
-          window.dispatchEvent(new CustomEvent('crm-session-expired', { detail: { reason: 'eod_auto_logout' } }));
+          window.dispatchEvent(new CustomEvent('crm-session-expired', { detail: { reason } }));
         }
       } catch {
         // Handled in getCurrentUser

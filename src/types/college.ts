@@ -50,32 +50,32 @@ export const COLLEGE_SIDEBAR_MODULE_OPTIONS = [
   {
     id: 'college-dashboard',
     label: 'College Dashboard',
-    desc: 'KPI metrics, breakdown charts & mapped intern progress snapshot',
+    desc: 'Overview cards, summary charts & intern progress',
   },
   {
     id: 'college-interns',
-    label: 'Mapped Interns',
-    desc: 'Read-only directory, academic details & full intern profiles',
+    label: 'Interns',
+    desc: 'Intern list, academic details & full intern profiles',
   },
   {
     id: 'college-kanban',
     label: 'Kanban Board',
-    desc: 'Read-only project sprint board & intern task cards',
+    desc: 'Project task board & intern task details',
   },
   {
     id: 'college-daily-updates',
     label: 'Daily Task Updates',
-    desc: 'Daily work logs, compliance tracker & PDF report export',
+    desc: 'Daily work logs, update status & PDF report export',
   },
   {
     id: 'college-attendance',
     label: 'Attendance & Calendar',
-    desc: 'Daily attendance logs, percentages & company holiday calendar',
+    desc: 'Daily attendance logs, percentages & holiday calendar',
   },
   {
     id: 'college-reports',
     label: 'Intern Reports',
-    desc: 'Consolidated Excel, PDF & CSV college performance exports',
+    desc: 'Download Excel, PDF & CSV intern reports',
   },
 ] as const;
 
@@ -331,6 +331,11 @@ export interface CollegeDashboardDTO {
   internsByYear: Record<string, number>;
   internsByWorkMode: Record<string, number>;
   internsByStatus: Record<string, number>;
+  availableDepartments?: string[];
+  availableYears?: string[];
+  availableWorkModes?: string[];
+  allCollegeInternsCount?: number;
+  appliedStatus?: string;
   recentUpdates: any[];
   topInterns: CollegeInternDTO[];
 }

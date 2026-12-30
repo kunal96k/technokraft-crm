@@ -270,7 +270,7 @@ export const CreateMeetingModal: React.FC<CreateMeetingModalProps> = ({
             {/* Meeting Title */}
             <div>
               <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Meeting Title *
+                Meeting Title <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
@@ -286,7 +286,7 @@ export const CreateMeetingModal: React.FC<CreateMeetingModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Meeting Type *
+                  Meeting Type <span className="text-rose-500">*</span>
                 </label>
                 <select
                   value={meetingType}
@@ -308,7 +308,7 @@ export const CreateMeetingModal: React.FC<CreateMeetingModalProps> = ({
 
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Location *
+                  Location <span className="text-rose-500">*</span>
                 </label>
                 <select
                   value={location}
@@ -343,7 +343,7 @@ export const CreateMeetingModal: React.FC<CreateMeetingModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Date *
+                  Date <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="date"
@@ -356,7 +356,7 @@ export const CreateMeetingModal: React.FC<CreateMeetingModalProps> = ({
 
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Start Time *
+                  Start Time <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -370,7 +370,7 @@ export const CreateMeetingModal: React.FC<CreateMeetingModalProps> = ({
 
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  End Time *
+                  End Time <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -386,7 +386,7 @@ export const CreateMeetingModal: React.FC<CreateMeetingModalProps> = ({
             {/* Assigned Host */}
             <div>
               <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Host / Assigned Employee *
+                Host / Assigned Employee <span className="text-rose-500">*</span>
               </label>
               <EmployeeSelect
                 value={assignedEmployee}

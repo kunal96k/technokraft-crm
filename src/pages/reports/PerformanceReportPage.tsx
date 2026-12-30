@@ -30,6 +30,7 @@ export const PerformanceReportPage: React.FC = () => {
   const [selectedEmployee, setSelectedEmployee] = useState('All Employees');
   const [selectedTeam, setSelectedTeam] = useState('All Teams');
   const [selectedScope, setSelectedScope] = useState<RoleScope>('Company Overview');
+  const [accountStatus, setAccountStatus] = useState<string>('Active');
   const [exportToast, setExportToast] = useState<string | null>(null);
 
   const [performanceData, setPerformanceData] = useState<PerformanceReportResponse | null>(null);
@@ -47,6 +48,7 @@ export const PerformanceReportPage: React.FC = () => {
         employee: selectedEmployee !== 'All Employees' ? selectedEmployee : undefined,
         team: selectedTeam !== 'All Teams' ? selectedTeam : undefined,
         scope: selectedScope,
+        accountStatus,
       });
       // Ensure employees is always an array to prevent filter() crashes
       setPerformanceData({
@@ -86,7 +88,7 @@ export const PerformanceReportPage: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [dateRange, customStartDate, customEndDate, selectedEmployee, selectedTeam, selectedScope]);
+  }, [dateRange, customStartDate, customEndDate, selectedEmployee, selectedTeam, selectedScope, accountStatus]);
 
   useEffect(() => {
     loadData();
@@ -101,6 +103,7 @@ export const PerformanceReportPage: React.FC = () => {
         employee: selectedEmployee,
         team: selectedTeam,
         scope: selectedScope,
+        accountStatus,
       });
       setExportToast(`${format} exported successfully!`);
       setTimeout(() => setExportToast(null), 3000);
@@ -140,6 +143,7 @@ export const PerformanceReportPage: React.FC = () => {
     setSelectedEmployee('All Employees');
     setSelectedTeam('All Teams');
     setSelectedScope('Company Overview');
+    setAccountStatus('Active');
     setDateRange('This Year');
     setCustomStartDate('2026-09-01');
     setCustomEndDate(new Date().toISOString().split('T')[0]);
@@ -181,6 +185,8 @@ export const PerformanceReportPage: React.FC = () => {
         selectedEmployee={selectedEmployee}
         selectedTeam={selectedTeam}
         selectedScope={selectedScope}
+        accountStatus={accountStatus}
+        onAccountStatusChange={setAccountStatus}
         onEmployeeChange={setSelectedEmployee}
         onTeamChange={setSelectedTeam}
         onScopeChange={handleScopeChange}

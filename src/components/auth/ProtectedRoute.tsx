@@ -12,6 +12,7 @@ interface ProtectedRouteProps {
   requireDailyReportsAccess?: boolean;
   requirePaymentsAccess?: boolean;
   requireCollegePortal?: boolean;
+  allowCollegePortalRoutes?: boolean;
   children?: React.ReactNode;
 }
 
@@ -23,9 +24,10 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   requireDailyReportsAccess = false,
   requirePaymentsAccess = false,
   requireCollegePortal = false,
+  allowCollegePortalRoutes = false,
   children,
 }) => {
-  const { isAuthenticated, isLoading, user, hasRole } = useAuth();
+  const { isAuthenticated, isLoading, user, hasRole, logout } = useAuth();
   const location = useLocation();
 
   if (isLoading) {
@@ -50,12 +52,22 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   }
 
   const isCollegeAccount = isCollegePortalUser(user);
+  const isCollegePath = location.pathname === '/college' || location.pathname.startsWith('/college/');
 
   // Strict cross-boundary routing isolation
-  if (isCollegeAccount && !requireCollegePortal) {
-    return <Navigate to={getDefaultCollegeRoute(user)} replace />;
-  }
-  if (!isCollegeAccount && requireCollegePortal) {
+  if (isCollegeAccount) {
+    if (!requireCollegePortal) {
+      // Allow outer layout wrapper (<Route element={<ProtectedRoute allowCollegePortalRoutes />}>)
+      // to render <Outlet /> for /college/* paths so nested college routes enforce module permissions.
+      if ((allowCollegePortalRoutes || !children) && isCollegePath) {
+        return children ? <>{children}</> : <Outlet />;
+      }
+      const target = getDefaultCollegeRoute(user);
+      if (target && target !== location.pathname) {
+        return <Navigate to={target} replace />;
+      }
+    }
+  } else if (requireCollegePortal || isCollegePath) {
     return <Navigate to="/work/my-tasks" replace />;
   }
 
@@ -110,13 +122,24 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
                       : `Your role (${user.accessRole || user.role}) does not have authorization permissions to access this CRM module.`}
           </p>
           <div className="mt-6 flex justify-center">
-            <a
-              href={isCollegeAccount ? getDefaultCollegeRoute(user) : '/dashboard'}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-[#5B4DB7] hover:bg-[#4d3fa5] text-white text-xs font-semibold rounded-xl transition-colors shadow-xs"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>{isCollegeAccount ? 'Go to Allowed Portal Page' : 'Back to Dashboard'}</span>
-            </a>
+            {isCollegeAccount && Array.isArray(user.allowedModules) && user.allowedModules.length === 0 ? (
+              <button
+                type="button"
+                onClick={() => logout()}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl transition-colors shadow-xs cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Sign Out &amp; Switch Account</span>
+              </button>
+            ) : (
+              <a
+                href={isCollegeAccount ? getDefaultCollegeRoute(user) : '/dashboard'}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-[#5B4DB7] hover:bg-[#4d3fa5] text-white text-xs font-semibold rounded-xl transition-colors shadow-xs"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>{isCollegeAccount ? 'Go to Allowed Portal Page' : 'Back to Dashboard'}</span>
+              </a>
+            )}
           </div>
         </div>
       </div>

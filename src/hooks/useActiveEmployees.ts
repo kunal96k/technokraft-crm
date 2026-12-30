@@ -1,13 +1,20 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Employee } from '../types/employees';
 import { fetchActiveEmployees } from '../services/employeeService';
+import { getStoredToken, getStoredUser } from '../services/authService';
+import { isCollegePortalUser } from '../utils/securityUtils';
 
 export function useActiveEmployees() {
   const [employees, setEmployees] = useState<Employee[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    const token = getStoredToken();
+    if (!token || isCollegePortalUser(getStoredUser()) || token.startsWith('tk_clg_')) {
+      setIsLoading(false);
+      return;
+    }
     try {
       setIsLoading(true);
       const data = await fetchActiveEmployees();

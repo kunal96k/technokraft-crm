@@ -36,7 +36,7 @@ const INITIAL_FILTERS: EmployeeFiltersState = {
   department: '',
   role: '',
   accessRole: '',
-  status: 'active_pool', // Default to active operational force (Active, On Leave - excludes Inactive and Suspended)
+  status: 'Active', // Default strictly to Active staff (On Leave, Completed, Inactive, Suspended have dedicated tabs)
   employmentType: '',
   manager: '',
   workStatus: '',
@@ -179,7 +179,7 @@ export const EmployeeListPage: React.FC = () => {
     filters.department ||
     filters.role ||
     filters.accessRole ||
-    (filters.status && filters.status !== 'active_pool') ||
+    (filters.status && filters.status !== 'Active') ||
     filters.workStatus ||
     filters.crmAccess ||
     filters.employmentType ||
@@ -489,7 +489,7 @@ export const EmployeeListPage: React.FC = () => {
       <EmployeeSummaryCards
         employees={employees}
         summary={summary}
-        selectedFilter={filters.status || (filters.workStatus ? 'Working' : 'active_pool')}
+        selectedFilter={filters.status || (filters.workStatus ? 'Working' : 'Active')}
         onSelectFilter={handleSummaryCardClick}
       />
 
@@ -497,8 +497,8 @@ export const EmployeeListPage: React.FC = () => {
       <div className="flex items-center gap-1.5 p-1 bg-slate-100/90 dark:bg-slate-850 dark:bg-slate-800/80 rounded-xl border border-slate-200/80 dark:border-slate-700/60 overflow-x-auto">
         <button
           type="button"
-          onClick={() => handleTabChange('active_pool')}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${filters.status === 'active_pool' || (!filters.status && !filters.workStatus)
+          onClick={() => handleTabChange('Active')}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${filters.status === 'Active' || (!filters.status && !filters.workStatus)
             ? 'bg-white dark:bg-slate-900 text-purple-700 dark:text-purple-300 shadow-xs ring-1 ring-slate-200 dark:ring-slate-700'
             : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
@@ -506,7 +506,7 @@ export const EmployeeListPage: React.FC = () => {
           <span className="w-2 h-2 rounded-full bg-emerald-500" />
           <span>Active Staff</span>
           <span className="px-1.5 py-0.2 rounded-full bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 text-[10px]">
-            {filters.status === 'active_pool' ? totalElements : (summary?.active ?? 0)}
+            {filters.status === 'Active' ? totalElements : (summary?.active ?? 0)}
           </span>
         </button>
 
@@ -556,6 +556,21 @@ export const EmployeeListPage: React.FC = () => {
 
         <button
           type="button"
+          onClick={() => handleTabChange('Completed')}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${filters.status === 'Completed'
+            ? 'bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300 shadow-xs ring-1 ring-slate-200 dark:ring-slate-700'
+            : 'text-slate-600 dark:text-slate-400 hover:text-sky-700 dark:hover:text-sky-300'
+            }`}
+        >
+          <span className="w-2 h-2 rounded-full bg-sky-500" />
+          <span>Completed</span>
+          <span className="px-1.5 py-0.2 rounded-full bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 text-[10px]">
+            {summary?.completed ?? 0}
+          </span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => handleTabChange('Suspended')}
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${filters.status === 'Suspended'
             ? 'bg-white dark:bg-slate-900 text-purple-700 dark:text-purple-300 shadow-xs ring-1 ring-slate-200 dark:ring-slate-700'
@@ -581,7 +596,7 @@ export const EmployeeListPage: React.FC = () => {
             filters.department,
             filters.role,
             filters.accessRole,
-            filters.status && filters.status !== 'active_pool' ? filters.status : '',
+            filters.status && filters.status !== 'Active' ? filters.status : '',
             filters.workStatus,
             filters.crmAccess,
             filters.employmentType,

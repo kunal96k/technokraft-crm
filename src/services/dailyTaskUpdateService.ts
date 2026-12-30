@@ -20,6 +20,7 @@ export interface SuperAdminTrackerQueryParams {
   updateType?: string;
   taskStatus?: string;
   complianceFilter?: 'ALL' | 'UPDATED' | 'MISSING';
+  accountStatus?: string;
   search?: string;
 }
 
@@ -131,6 +132,7 @@ export async function fetchSuperAdminDailyTracker(
   if (params.complianceFilter && params.complianceFilter !== 'ALL') {
     q.append('complianceFilter', params.complianceFilter);
   }
+  q.append('accountStatus', params.accountStatus?.trim() || 'Active');
   if (params.search && params.search.trim()) q.append('search', params.search.trim());
 
   const url = q.toString() ? `${BASE_URL}/admin/tracker?${q.toString()}` : `${BASE_URL}/admin/tracker`;

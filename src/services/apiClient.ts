@@ -1,5 +1,6 @@
-import { getStoredToken, clearStoredAuth } from './authService';
+import { getStoredToken, getStoredUser, clearStoredAuth, LOGOUT_REASON_KEY } from './authService';
 import { buildSafeApiUrl } from '../utils/urlUtils';
+import { isCollegePortalUser } from '../utils/securityUtils';
 
 /**
  * Returns request headers populated with session authorization tokens.
@@ -51,6 +52,11 @@ export async function authFetch(url: string, init: RequestInit = {}): Promise<Re
 
       if (!isPublicAuthPage) {
         console.warn('[ApiClient] 401 Unauthorized received. Session expired or missing. Redirecting to login.');
+        const storedUser = getStoredUser();
+        const isCollege = isCollegePortalUser(storedUser) || Boolean(token && token.startsWith('tk_clg_'));
+        if (isCollege) {
+          sessionStorage.setItem(LOGOUT_REASON_KEY, 'college_session_closed');
+        }
         clearStoredAuth();
         window.dispatchEvent(new Event('crm-session-expired'));
       }

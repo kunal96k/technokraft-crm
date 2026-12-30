@@ -144,7 +144,7 @@ export const CompleteMeetingModal: React.FC<CompleteMeetingModalProps> = ({
           {/* Outcome Dropdown */}
           <div>
             <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Meeting Outcome *
+              Meeting Outcome <span className="text-rose-500">*</span>
             </label>
             <select
               value={outcome}
@@ -210,7 +210,7 @@ export const CompleteMeetingModal: React.FC<CompleteMeetingModalProps> = ({
 
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                      Purpose *
+                      Purpose <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="text"

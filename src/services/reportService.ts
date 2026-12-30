@@ -16,6 +16,7 @@ export interface PerformanceReportQueryParams {
   employee?: string;
   team?: string;
   scope?: RoleScope | string;
+  accountStatus?: string;
 }
 
 export interface AnalyticsReportQueryParams {
@@ -28,6 +29,7 @@ export interface AnalyticsReportQueryParams {
   source?: string;
   service?: string;
   status?: string;
+  accountStatus?: string;
 }
 
 /**
@@ -43,6 +45,7 @@ export async function fetchPerformanceReport(
   if (params.employee && params.employee !== 'All Employees') query.append('employee', params.employee);
   if (params.team && params.team !== 'All Teams') query.append('team', params.team);
   if (params.scope) query.append('scope', params.scope);
+  query.append('accountStatus', params.accountStatus?.trim() || 'Active');
 
   const res = await authFetch(`${API_BASE_URL}/performance?${query.toString()}`, {
     headers: { Accept: 'application/json' },
@@ -95,6 +98,7 @@ export async function fetchAnalyticsReport(
   if (params.source && params.source !== 'All Sources') query.append('source', params.source);
   if (params.service && params.service !== 'All Services') query.append('service', params.service);
   if (params.status && params.status !== 'All Statuses') query.append('status', params.status);
+  query.append('accountStatus', params.accountStatus?.trim() || 'Active');
 
   const res = await authFetch(`${API_BASE_URL}/analytics?${query.toString()}`, {
     headers: { Accept: 'application/json' },
@@ -127,6 +131,7 @@ export async function downloadReportFile(
   if (params.employee && params.employee !== 'All Employees') query.append('employee', params.employee);
   if (params.team && params.team !== 'All Teams') query.append('team', params.team);
   if (params.scope) query.append('scope', params.scope);
+  query.append('accountStatus', params.accountStatus?.trim() || 'Active');
 
   const res = await authFetch(`${API_BASE_URL}/export?${query.toString()}`);
   if (!res.ok) {

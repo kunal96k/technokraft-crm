@@ -739,7 +739,7 @@ export const CompanyCalendarPage: React.FC = () => {
             </div>
             <form onSubmit={handleSaveHoliday} className="p-4 sm:p-5 space-y-3 text-xs">
               <div>
-                <label className="font-semibold">Holiday Name *</label>
+                <label className="font-semibold">Holiday Name <span className="text-rose-500">*</span></label>
                 <input
                   required
                   value={hName}
@@ -750,7 +750,7 @@ export const CompanyCalendarPage: React.FC = () => {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="font-semibold">Date *</label>
+                  <label className="font-semibold">Date <span className="text-rose-500">*</span></label>
                   <input
                     required
                     type="date"

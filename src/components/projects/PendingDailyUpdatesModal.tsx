@@ -542,7 +542,7 @@ export const PendingDailyUpdatesModal: React.FC<PendingDailyUpdatesModalProps> =
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                   <div className={applyDayMode === 'HALF_DAY' ? 'sm:col-span-3' : 'sm:col-span-4'}>
                     <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      {applyDayMode === 'HALF_DAY' ? 'Half Day Reason & Notes *' : 'Leave Reason *'}
+                      {applyDayMode === 'HALF_DAY' ? 'Half Day Reason & Notes' : 'Leave Reason'} <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="text"

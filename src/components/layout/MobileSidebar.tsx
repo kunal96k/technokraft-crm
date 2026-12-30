@@ -141,13 +141,15 @@ export const MobileSidebar: React.FC<MobileSidebarProps> = ({
             : 'border-slate-150 bg-slate-50/80 text-slate-600'
             }`}
         >
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <div className="truncate min-w-0 pr-2">
               <p className="font-semibold text-slate-900 dark:text-slate-200 truncate">
                 {authUser?.name || 'TechnoKraft Services'}
               </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                {authUser?.role || authUser?.accessRole || currentRole}
+                {isCollegePortalUser(authUser)
+                  ? `${authUser?.collegeDesignation || authUser?.role || 'Authority'} • ${authUser?.collegeName || 'Partner College'}`
+                  : (authUser?.role || authUser?.accessRole || currentRole)}
               </p>
             </div>
             <span
@@ -156,7 +158,7 @@ export const MobileSidebar: React.FC<MobileSidebarProps> = ({
                 : 'bg-purple-50 text-[#5B4DB7] border border-purple-200'
                 }`}
             >
-              v2.1 beta
+              {isCollegePortalUser(authUser) ? (authUser?.collegeCode || 'Portal') : 'v2.1 beta'}
             </span>
           </div>
 

@@ -5,6 +5,7 @@ export interface AttendanceQueryParams {
   search?: string;
   department?: string;
   status?: string;
+  accountStatus?: string;
   employeeId?: string;
   datePreset?: string;
   startDate?: string;
@@ -84,6 +85,7 @@ export async function fetchAttendanceRecords(
   if (params.search) query.append('search', params.search.trim());
   if (params.department && params.department !== 'All') query.append('department', params.department);
   if (params.status && params.status !== 'All') query.append('status', params.status);
+  query.append('accountStatus', params.accountStatus?.trim() || 'Active');
   if (params.employeeId) query.append('employeeId', params.employeeId);
   if (params.datePreset) query.append('datePreset', params.datePreset);
   if (params.startDate) query.append('startDate', params.startDate);
@@ -113,6 +115,7 @@ export async function exportAllAttendanceRecords(
     if (params.search) q.append('search', params.search.trim());
     if (params.department && params.department !== 'All') q.append('department', params.department);
     if (params.status && params.status !== 'All') q.append('status', params.status);
+    q.append('accountStatus', params.accountStatus?.trim() || 'Active');
     if (params.employeeId) q.append('employeeId', params.employeeId);
     if (params.datePreset) q.append('datePreset', params.datePreset);
     if (params.startDate) q.append('startDate', params.startDate);
@@ -221,6 +224,7 @@ export async function fetchAttendancePercentageReport(params: {
       const st = (e.status || 'Active').trim().toLowerCase();
       if (accFilter === 'inactive' || accFilter === 'deactivated') return st === 'inactive' || st === 'deactivated';
       if (accFilter === 'suspended') return st === 'suspended';
+      if (accFilter === 'completed') return st === 'completed';
       return st === 'active' || st === 'on leave' || st === 'leave';
     })
     .sort((a, b) => String(a.name).localeCompare(String(b.name)));
@@ -304,11 +308,12 @@ export async function fetchAttendancePercentageReport(params: {
  * Fetch real-time attendance telemetry summary for dashboard cards
  */
 export async function fetchAttendanceSummary(
-  params: { department?: string; status?: string; datePreset?: string; startDate?: string; endDate?: string } = {}
+  params: { department?: string; status?: string; accountStatus?: string; datePreset?: string; startDate?: string; endDate?: string } = {}
 ): Promise<AttendanceSummaryData> {
   const query = new URLSearchParams();
   if (params.department && params.department !== 'All') query.append('department', params.department);
   if (params.status && params.status !== 'All') query.append('status', params.status);
+  query.append('accountStatus', params.accountStatus?.trim() || 'Active');
   if (params.datePreset) query.append('datePreset', params.datePreset);
   if (params.startDate) query.append('startDate', params.startDate);
   if (params.endDate) query.append('endDate', params.endDate);

@@ -10,6 +10,7 @@ import { LogoutConfirmModal } from './LogoutConfirmModal';
 import { useLiveWorkingTime } from '../../utils/workingHoursUtils';
 import { fetchLeadSummary } from '../../services/leadService';
 import { useAuth } from '../../context/AuthContext';
+import { getStoredToken, getStoredUser } from '../../services/authService';
 import { useNavigate } from 'react-router-dom';
 import { isCollegePortalUser } from '../../utils/securityUtils';
 
@@ -46,7 +47,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   useEffect(() => {
-    if (isCollegePortalUser(authUser)) {
+    const effectiveUser = authUser ?? getStoredUser();
+    const token = getStoredToken();
+    if (!token || !effectiveUser || isCollegePortalUser(effectiveUser) || token.startsWith('tk_clg_')) {
       return;
     }
     const loadCount = () => {
@@ -62,7 +65,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     loadCount();
     window.addEventListener('crm-leads-updated', loadCount);
     return () => window.removeEventListener('crm-leads-updated', loadCount);
-  }, []);
+  }, [authUser]);
 
   return (
     <aside

@@ -2,6 +2,8 @@ import React, { useState, useContext, useEffect } from 'react';
 import { buildSafeApiUrl } from '../../utils/urlUtils';
 import { AuthContext } from '../../context/AuthContext';
 import { findCachedEmployee, getCachedActiveEmployees, fetchActiveEmployees } from '../../services/employeeService';
+import { getStoredToken, getStoredUser } from '../../services/authService';
+import { isCollegePortalUser } from '../../utils/securityUtils';
 
 export interface EmployeeAvatarProps {
   name: string;
@@ -101,13 +103,16 @@ export const EmployeeAvatar: React.FC<EmployeeAvatarProps> = ({
   const authUser = authContext?.user;
 
   useEffect(() => {
-    if (!isClient && getCachedActiveEmployees().length === 0) {
-      fetchActiveEmployees().then(() => setDirectoryVersion((v) => v + 1));
+    const effectiveUser = authUser ?? getStoredUser();
+    const token = getStoredToken();
+    const isCollege = isCollegePortalUser(effectiveUser) || Boolean(token && token.startsWith('tk_clg_'));
+    if (!isClient && token && !isCollege && getCachedActiveEmployees().length === 0) {
+      fetchActiveEmployees().then(() => setDirectoryVersion((v) => v + 1)).catch(() => {});
     }
     const onUpdate = () => setDirectoryVersion((v) => v + 1);
     window.addEventListener('crm-employees-updated', onUpdate);
     return () => window.removeEventListener('crm-employees-updated', onUpdate);
-  }, [isClient]);
+  }, [isClient, authUser]);
 
   // Compute initials fallback
   const getInitials = (n: string) => {

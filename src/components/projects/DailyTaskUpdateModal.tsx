@@ -355,7 +355,7 @@ export const DailyTaskUpdateModal: React.FC<DailyTaskUpdateModalProps> = ({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                Today&apos;s Status / Outcome *
+                Today&apos;s Status / Outcome <span className="text-rose-500">*</span>
               </label>
               <span className="text-[11px] text-slate-500 dark:text-slate-400">
                 Date: <strong className="text-slate-700 dark:text-slate-200">{getISTDateString()}</strong>
@@ -389,7 +389,7 @@ export const DailyTaskUpdateModal: React.FC<DailyTaskUpdateModalProps> = ({
           {activeCfg.requiresReason ? (
             <div className="space-y-2">
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
-                Reason ({activeCfg.shortLabel}) *
+                Reason ({activeCfg.shortLabel}) <span className="text-rose-500">*</span>
               </label>
               <div className="flex flex-wrap gap-1.5">
                 {presets.map((preset) => (
@@ -428,7 +428,7 @@ export const DailyTaskUpdateModal: React.FC<DailyTaskUpdateModalProps> = ({
           ) : (
             <div className="space-y-2">
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
-                What did you do today on this task? *
+                What did you do today on this task? <span className="text-rose-500">*</span>
               </label>
               <div className="flex flex-wrap gap-1.5">
                 {presets.map((preset) => (

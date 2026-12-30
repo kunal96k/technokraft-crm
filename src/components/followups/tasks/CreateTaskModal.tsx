@@ -142,7 +142,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
             {/* Task Name */}
             <div>
               <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Task Title *
+                Task Title <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
@@ -187,7 +187,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Due Date *
+                  Due Date <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="date"
@@ -216,7 +216,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Assigned Employee *
+                  Assigned Employee <span className="text-rose-500">*</span>
                 </label>
                 <EmployeeSelect
                   value={assignedTo}

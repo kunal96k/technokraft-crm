@@ -2,6 +2,8 @@ import React from 'react';
 import { useDraggable } from '@dnd-kit/core';
 import { ProjectTaskRecord, TaskStatus } from '../../types/projects';
 import { ProjectTaskCard } from './ProjectTaskCard';
+import { useAuth } from '../../context/AuthContext';
+import { canModifyTask } from '../../utils/securityUtils';
 
 interface DraggableProjectTaskCardProps {
   task: ProjectTaskRecord;
@@ -18,8 +20,12 @@ export const DraggableProjectTaskCard: React.FC<DraggableProjectTaskCardProps> =
   onDelete,
   onOpenDailyUpdate,
 }) => {
+  const { user: authUser } = useAuth();
+  const canModify = canModifyTask(authUser, task);
+
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: String(task.id),
+    disabled: !canModify,
     data: {
       task,
       status: task.status,
@@ -31,7 +37,7 @@ export const DraggableProjectTaskCard: React.FC<DraggableProjectTaskCardProps> =
       ? `translate3d(${transform.x}px, ${transform.y}px, 0)`
       : undefined,
     opacity: isDragging ? 0.35 : 1,
-    touchAction: 'none',
+    touchAction: canModify ? 'none' : undefined,
   };
 
   return (
@@ -46,8 +52,9 @@ export const DraggableProjectTaskCard: React.FC<DraggableProjectTaskCardProps> =
         onMoveStage={onMoveStage}
         onDelete={onDelete}
         onOpenDailyUpdate={onOpenDailyUpdate}
+        canModify={canModify}
         isDragging={isDragging}
-        dragHandleProps={{ ...attributes, ...listeners }}
+        dragHandleProps={canModify ? { ...attributes, ...listeners } : undefined}
       />
     </div>
   );

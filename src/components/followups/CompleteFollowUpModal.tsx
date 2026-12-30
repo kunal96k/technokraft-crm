@@ -153,7 +153,7 @@ export const CompleteFollowUpModal: React.FC<CompleteFollowUpModalProps> = ({
           {/* Outcome selection */}
           <div>
             <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Communication Outcome *
+              Communication Outcome <span className="text-rose-500">*</span>
             </label>
             <select
               value={outcome}
@@ -253,7 +253,7 @@ export const CompleteFollowUpModal: React.FC<CompleteFollowUpModalProps> = ({
 
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                    Next Purpose *
+                    Next Purpose <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"

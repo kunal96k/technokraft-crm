@@ -695,7 +695,7 @@ export const NotificationsPage: React.FC = () => {
 
             <form onSubmit={handleSimulateSubmit} className="p-5 space-y-4 text-xs">
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Title *</label>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Title <span className="text-rose-500">*</span></label>
                 <input
                   type="text"
                   required

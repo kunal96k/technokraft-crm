@@ -47,6 +47,7 @@ export const AnalyticsPage: React.FC = () => {
   const [selectedSource, setSelectedSource] = useState('All Sources');
   const [selectedService, setSelectedService] = useState('All Services');
   const [selectedStatus, setSelectedStatus] = useState('All Statuses');
+  const [accountStatus, setAccountStatus] = useState<string>('Active');
   const [exportToast, setExportToast] = useState<string | null>(null);
 
   // Live Backend State
@@ -66,6 +67,7 @@ export const AnalyticsPage: React.FC = () => {
           employee: selectedEmployee,
           team: selectedTeam,
           scope: selectedScope,
+          accountStatus,
           source: selectedSource,
           service: selectedService,
           status: selectedStatus,
@@ -77,6 +79,7 @@ export const AnalyticsPage: React.FC = () => {
           employee: selectedEmployee,
           team: selectedTeam,
           scope: selectedScope,
+          accountStatus,
         }),
       ]);
 
@@ -97,6 +100,7 @@ export const AnalyticsPage: React.FC = () => {
     selectedSource,
     selectedService,
     selectedStatus,
+    accountStatus,
   ]);
 
   useEffect(() => {
@@ -113,6 +117,7 @@ export const AnalyticsPage: React.FC = () => {
     setSelectedSource('All Sources');
     setSelectedService('All Services');
     setSelectedStatus('All Statuses');
+    setAccountStatus('Active');
   };
 
   const handleExport = async (format: 'PDF' | 'Excel' | 'CSV') => {
@@ -125,6 +130,7 @@ export const AnalyticsPage: React.FC = () => {
         employee: selectedEmployee,
         team: selectedTeam,
         scope: selectedScope,
+        accountStatus,
       });
       setExportToast(`${format} downloaded successfully!`);
     } catch (err) {
@@ -223,6 +229,8 @@ export const AnalyticsPage: React.FC = () => {
         onTeamChange={setSelectedTeam}
         selectedScope={selectedScope}
         onScopeChange={setSelectedScope}
+        accountStatus={accountStatus}
+        onAccountStatusChange={setAccountStatus}
         selectedSource={selectedSource}
         onSourceChange={setSelectedSource}
         selectedService={selectedService}

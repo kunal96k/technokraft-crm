@@ -1027,7 +1027,7 @@ export const PaymentLedgerPanel: React.FC<PaymentLedgerPanelProps> = ({
             </div>
             <form onSubmit={handleSaveInst} className="p-5 space-y-3 text-xs">
               <div>
-                <label className="font-semibold text-slate-700 dark:text-slate-300">Installment Title *</label>
+                <label className="font-semibold text-slate-700 dark:text-slate-300">Installment Title <span className="text-rose-500">*</span></label>
                 <input
                   required
                   value={instTitle}
@@ -1038,7 +1038,7 @@ export const PaymentLedgerPanel: React.FC<PaymentLedgerPanelProps> = ({
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">Amount (INR) *</label>
+                  <label className="font-semibold text-slate-700 dark:text-slate-300">Amount (INR) <span className="text-rose-500">*</span></label>
                   <input
                     required
                     type="number"
@@ -1050,7 +1050,7 @@ export const PaymentLedgerPanel: React.FC<PaymentLedgerPanelProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">Due Date *</label>
+                  <label className="font-semibold text-slate-700 dark:text-slate-300">Due Date <span className="text-rose-500">*</span></label>
                   <input
                     required
                     type="date"
@@ -1165,7 +1165,7 @@ export const PaymentLedgerPanel: React.FC<PaymentLedgerPanelProps> = ({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">Amount (INR) *</label>
+                  <label className="font-semibold text-slate-700 dark:text-slate-300">Amount (INR) <span className="text-rose-500">*</span></label>
                   <input
                     required
                     type="number"
@@ -1177,7 +1177,7 @@ export const PaymentLedgerPanel: React.FC<PaymentLedgerPanelProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">Payment Date *</label>
+                  <label className="font-semibold text-slate-700 dark:text-slate-300">Payment Date <span className="text-rose-500">*</span></label>
                   <input
                     required
                     type="date"
@@ -1257,7 +1257,7 @@ export const PaymentLedgerPanel: React.FC<PaymentLedgerPanelProps> = ({
               Voiding keeps the audit record but reverses {formatCurrencyINR(voidTarget.amount)} from the account balance.
             </p>
             <div>
-              <label className="font-semibold">Reason *</label>
+              <label className="font-semibold">Reason <span className="text-rose-500">*</span></label>
               <textarea
                 required
                 rows={3}
@@ -1382,7 +1382,7 @@ const PriceModal: React.FC<PriceModalProps> = ({
         <form onSubmit={onSubmit} className="p-5 space-y-3 text-xs">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="font-semibold text-slate-700 dark:text-slate-300">Final Agreed Price (INR) *</label>
+              <label className="font-semibold text-slate-700 dark:text-slate-300">Final Agreed Price (INR) <span className="text-rose-500">*</span></label>
               <input
                 required
                 type="number"

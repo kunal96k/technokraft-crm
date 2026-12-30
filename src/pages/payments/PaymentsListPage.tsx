@@ -468,11 +468,11 @@ export const PaymentsListPage: React.FC = () => {
             </div>
             <form onSubmit={handleCreate} className="p-5 space-y-3 text-xs">
               <div>
-                <label className="font-semibold">Project / Deal Title *</label>
+                <label className="font-semibold">Project / Deal Title <span className="text-rose-500">*</span></label>
                 <input required value={newTitle} onChange={(e) => setNewTitle(e.target.value)} className="mt-1 w-full px-3 py-2 rounded-xl border bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700" />
               </div>
               <div>
-                <label className="font-semibold">Company / Client Name *</label>
+                <label className="font-semibold">Company / Client Name <span className="text-rose-500">*</span></label>
                 <input required value={newCompany} onChange={(e) => setNewCompany(e.target.value)} className="mt-1 w-full px-3 py-2 rounded-xl border bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700" />
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -487,7 +487,7 @@ export const PaymentsListPage: React.FC = () => {
               </div>
               <div className="grid grid-cols-2 gap-3 items-end">
                 <div>
-                  <label className="font-semibold">Final Agreed Price (INR) *</label>
+                  <label className="font-semibold">Final Agreed Price (INR) <span className="text-rose-500">*</span></label>
                   <input required type="number" step="0.01" min="1" value={newPrice} onChange={(e) => setNewPrice(e.target.value)} className="mt-1 w-full px-3 py-2 rounded-xl border bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 font-mono font-bold" />
                 </div>
                 <label className="flex items-center gap-2 pb-2 font-semibold cursor-pointer">

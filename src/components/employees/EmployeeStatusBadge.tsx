@@ -43,6 +43,11 @@ export const EmployeeStatusBadge: React.FC<EmployeeStatusBadgeProps> = ({
         'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800/60';
       dotColor = 'bg-rose-500';
       break;
+    case 'Completed':
+      colorClasses =
+        'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800/60';
+      dotColor = 'bg-sky-500';
+      break;
   }
 
   return (

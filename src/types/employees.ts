@@ -1,4 +1,4 @@
-export type EmployeeStatus = 'Active' | 'Inactive' | 'On Leave' | 'Suspended';
+export type EmployeeStatus = 'Active' | 'Inactive' | 'On Leave' | 'Suspended' | 'Completed';
 
 export type EmploymentType = 'Full Time' | 'Part Time' | 'Contract' | 'Intern';
 
@@ -347,6 +347,7 @@ export interface AttendanceFiltersState {
   employeeId: string;
   department: string;
   status: string;
+  accountStatus?: string;
 }
 
 export interface AttendanceAlertSettings {

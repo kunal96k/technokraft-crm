@@ -527,20 +527,24 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
               </span>
             </div>
 
-            <div>
-              <span className="text-slate-400 text-[11px] block">Affiliation / College</span>
-              <span className="font-medium text-slate-800 dark:text-slate-200">
-                {employee.studentType === 'EXTERNAL'
-                  ? `External — ${employee.collegeName || 'Partner College'}`
-                  : `Internal — ${employee.collegeName || 'TechnoKraft Services / Training'}`}
-              </span>
-            </div>
-
-            {(employee.academicYear || employee.workMode) && (
+            {employee.employmentType === 'Intern' && (
               <div>
-                <span className="text-slate-400 text-[11px] block">Academic Year &amp; Work Mode</span>
+                <span className="text-slate-400 text-[11px] block">Affiliation / College</span>
                 <span className="font-medium text-slate-800 dark:text-slate-200">
-                  {[employee.academicYear, employee.workMode].filter(Boolean).join(' • ')}
+                  {employee.studentType === 'EXTERNAL'
+                    ? `External — ${employee.collegeName || 'Partner College'}`
+                    : `Internal — ${employee.collegeName || 'TechnoKraft Services / Training'}`}
+                </span>
+              </div>
+            )}
+
+            {((employee.employmentType === 'Intern' && employee.academicYear) || employee.workMode) && (
+              <div>
+                <span className="text-slate-400 text-[11px] block">
+                  {employee.employmentType === 'Intern' ? 'Academic Year & Work Mode' : 'Work Mode'}
+                </span>
+                <span className="font-medium text-slate-800 dark:text-slate-200">
+                  {[employee.employmentType === 'Intern' ? employee.academicYear : null, employee.workMode].filter(Boolean).join(' • ')}
                 </span>
               </div>
             )}
@@ -549,7 +553,7 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
               <span className="text-slate-400 text-[11px] block">Joining Date</span>
               <span className="font-medium text-slate-800 dark:text-slate-200">
                 {employee.joiningDate}
-                {employee.internshipEndDate ? ` → ${employee.internshipEndDate}` : ''}
+                {employee.employmentType === 'Intern' && employee.internshipEndDate ? ` → ${employee.internshipEndDate}` : ''}
               </span>
             </div>
 

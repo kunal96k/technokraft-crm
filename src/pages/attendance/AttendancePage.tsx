@@ -42,6 +42,7 @@ const INITIAL_ATTENDANCE_FILTERS: AttendanceFiltersState = {
   searchQuery: '',
   department: '',
   status: '',
+  accountStatus: 'Active',
   employeeId: '',
 };
 
@@ -98,15 +99,19 @@ export const AttendancePage: React.FC = () => {
     loadAlertSettings();
   }, [loadAlertSettings]);
 
-  // Load employee roster for telemetry & detail lookups
+  // Load employee roster matching selected Staff Account Status filter
   const loadEmployeesRoster = useCallback(async () => {
     try {
-      const res = await employeeService.fetchEmployees({ size: 200 });
+      const acc = filters.accountStatus || 'Active';
+      const res = await employeeService.fetchEmployees({
+        size: 300,
+        status: acc === 'ALL' || acc === 'All' ? 'all' : acc,
+      });
       setEmployees(res.content || []);
     } catch (err) {
       console.error('[AttendancePage] Failed to fetch employee roster:', err);
     }
-  }, []);
+  }, [filters.accountStatus]);
 
   // Initial load ref to prevent full page unmounting on filter changes
   const isInitialMount = React.useRef(true);
@@ -131,6 +136,7 @@ export const AttendancePage: React.FC = () => {
           search: filters.searchQuery || undefined,
           department: filters.department || undefined,
           status: filters.status || undefined,
+          accountStatus: filters.accountStatus || 'Active',
           employeeId: filters.employeeId || undefined,
           datePreset: filters.datePreset || undefined,
           startDate: customStart,
@@ -141,6 +147,7 @@ export const AttendancePage: React.FC = () => {
         fetchAttendanceSummary({
           department: filters.department || undefined,
           status: filters.status || undefined,
+          accountStatus: filters.accountStatus || 'Active',
           datePreset: filters.datePreset || undefined,
           startDate: customStart,
           endDate: customEnd,
@@ -319,6 +326,7 @@ export const AttendancePage: React.FC = () => {
         search: filters.searchQuery || undefined,
         department: filters.department || undefined,
         status: filters.status || undefined,
+        accountStatus: filters.accountStatus || 'Active',
         employeeId: filters.employeeId || undefined,
         datePreset: filters.datePreset || undefined,
         startDate: customStart,

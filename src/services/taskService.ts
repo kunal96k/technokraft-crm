@@ -98,6 +98,27 @@ export async function createTask(
   return res.json();
 }
 
+async function extractErrorMessage(res: Response, fallback: string): Promise<string> {
+  try {
+    const text = await res.text();
+    if (!text) return fallback;
+    try {
+      const parsed = JSON.parse(text);
+      if (parsed && typeof parsed.message === 'string' && parsed.message.trim()) {
+        return parsed.message.trim();
+      }
+      if (parsed && typeof parsed.error === 'string' && parsed.error.trim()) {
+        return parsed.error.trim();
+      }
+    } catch {
+      // plain text fallback
+    }
+    return text.trim() || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export async function updateTask(
   taskId: number | string,
   data: Partial<ProjectTaskRecord>
@@ -108,7 +129,7 @@ export async function updateTask(
     body: JSON.stringify(data),
   });
   if (!res.ok) {
-    throw new Error(`Failed to update task ${taskId}`);
+    throw new Error(await extractErrorMessage(res, `Failed to update task ${taskId}`));
   }
   return res.json();
 }
@@ -124,7 +145,7 @@ export async function updateTaskStatus(
     body: JSON.stringify({ status, notes }),
   });
   if (!res.ok) {
-    throw new Error(`Failed to transition task status`);
+    throw new Error(await extractErrorMessage(res, 'Failed to transition task status'));
   }
   return res.json();
 }
@@ -139,7 +160,7 @@ export async function reassignTask(
     body: JSON.stringify({ assigneeId }),
   });
   if (!res.ok) {
-    throw new Error(`Failed to reassign task`);
+    throw new Error(await extractErrorMessage(res, 'Failed to reassign task'));
   }
   return res.json();
 }
@@ -147,7 +168,7 @@ export async function reassignTask(
 export async function deleteTask(taskId: number | string): Promise<void> {
   const res = await authFetch(`${TASKS_URL}/${taskId}`, { method: 'DELETE' });
   if (!res.ok) {
-    throw new Error(`Failed to delete task ${taskId}`);
+    throw new Error(await extractErrorMessage(res, `Failed to delete task ${taskId}`));
   }
 }
 

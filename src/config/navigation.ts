@@ -276,13 +276,13 @@ export const NAVIGATION_CONFIG: NavigationSection[] = [
 ];
 
 /**
- * Isolated Read-Only Sidebar Navigation specifically for Partner College Authorities
+ * Sidebar Navigation for Partner College Authorities
  * (Principal, HOD, T&P Coordinator, CR, Monitor).
  */
 export const COLLEGE_NAVIGATION_CONFIG: NavigationSection[] = [
   {
     id: 'college-portal-overview',
-    sectionTitle: 'College Authority Portal',
+    sectionTitle: 'College Portal',
     items: [
       {
         id: 'college-dashboard',
@@ -292,7 +292,7 @@ export const COLLEGE_NAVIGATION_CONFIG: NavigationSection[] = [
       },
       {
         id: 'college-interns',
-        title: 'Mapped Interns',
+        title: 'Interns',
         path: '/college/interns',
         icon: UserCheck,
       },

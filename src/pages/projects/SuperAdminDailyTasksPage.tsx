@@ -77,6 +77,7 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
   const [updateType, setUpdateType] = useState<string>('ALL');
   const [taskStatus, setTaskStatus] = useState<string>('ALL');
   const [complianceFilter, setComplianceFilter] = useState<'ALL' | 'UPDATED' | 'MISSING'>('ALL');
+  const [accountStatus, setAccountStatus] = useState<string>('Active');
   const [search, setSearch] = useState<string>('');
   const [debouncedSearch, setDebouncedSearch] = useState<string>('');
 
@@ -92,12 +93,15 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
     if (!hasTrackerAccess) return;
     Promise.all([
       fetchProjects().catch(() => []),
-      fetchEmployees({ status: 'all', size: 300 }).catch(() => ({ content: [] })),
+      fetchEmployees({
+        status: accountStatus === 'ALL' ? 'all' : accountStatus,
+        size: 300,
+      }).catch(() => ({ content: [] })),
     ]).then(([projList, empRes]) => {
       setProjects(projList || []);
       setEmployees(empRes?.content || []);
     });
-  }, [hasTrackerAccess]);
+  }, [hasTrackerAccess, accountStatus]);
 
   const loadTracker = useCallback(async () => {
     if (!hasTrackerAccess) {
@@ -117,6 +121,7 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
         updateType: updateType !== 'ALL' ? updateType : undefined,
         taskStatus: taskStatus !== 'ALL' ? taskStatus : undefined,
         complianceFilter,
+        accountStatus,
         search: debouncedSearch.trim() || undefined,
       });
       setData(res);
@@ -135,6 +140,7 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
     updateType,
     taskStatus,
     complianceFilter,
+    accountStatus,
     debouncedSearch,
     hasTrackerAccess,
   ]);
@@ -163,6 +169,7 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
     setUpdateType('ALL');
     setTaskStatus('ALL');
     setComplianceFilter('ALL');
+    setAccountStatus('Active');
     setSearch('');
   };
 
@@ -374,7 +381,7 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
 
     // Applied Filters Summary Box
     const filterLines = [
-      `Date: ${data.dateFrom} to ${data.dateTo} (${presetLabel})   |   Employee: ${empLabel}   |   Project: ${projLabel}`,
+      `Date: ${data.dateFrom} to ${data.dateTo} (${presetLabel})   |   Staff Status: ${accountStatus}   |   Employee: ${empLabel}   |   Project: ${projLabel}`,
       `Department: ${department === 'ALL' ? 'All Departments' : department}   |   Update Type: ${typeLabel}   |   Kanban Stage: ${stageLabel}   |   Compliance: ${compLabel}${debouncedSearch.trim() ? `   |   Search: "${debouncedSearch.trim()}"` : ''
       }`,
     ];
@@ -608,6 +615,7 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
     updateType !== 'ALL' ||
     taskStatus !== 'ALL' ||
     complianceFilter !== 'ALL' ||
+    accountStatus !== 'Active' ||
     search.trim() !== '';
 
   if (!hasTrackerAccess) {
@@ -974,9 +982,30 @@ export const SuperAdminDailyTasksPage: React.FC = () => {
                 onChange={(e) => setComplianceFilter(e.target.value as 'ALL' | 'UPDATED' | 'MISSING')}
                 className="px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-slate-200"
               >
-                <option value="ALL">All Employees</option>
+                <option value="ALL">All Compliance States</option>
                 <option value="MISSING">Missing Update Only</option>
                 <option value="UPDATED">Updated Only</option>
+              </select>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <span className="font-semibold text-slate-500 dark:text-slate-400">Staff Status:</span>
+              <select
+                value={accountStatus}
+                onChange={(e) => {
+                  setAccountStatus(e.target.value);
+                  setEmployeeId('ALL');
+                }}
+                aria-label="Filter by Staff Account Status"
+                className="px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer"
+              >
+                <option value="Active">Active Staff (Default)</option>
+                <option value="active_pool">Active &amp; On Leave</option>
+                <option value="On Leave">On Leave</option>
+                <option value="Completed">Completed</option>
+                <option value="Inactive">Deactivated / Inactive</option>
+                <option value="Suspended">Suspended</option>
+                <option value="ALL">All Staff</option>
               </select>
             </div>
           </div>

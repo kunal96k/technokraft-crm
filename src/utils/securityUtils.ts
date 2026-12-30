@@ -168,22 +168,43 @@ export const isCurrentUserSuperAdmin = (currentUser?: SecurityUserLike | null): 
 
 /**
  * Checks if user belongs to Super Admin or System Administrator roles
- * (used where administrative accounts are exempt from employee task/logout workflows).
+ * (used where administrative accounts are exempt from employee task/logout workflows
+ * or hold override access across all Kanban tasks).
  */
 export const isSuperAdminOrSystemAdmin = (entity?: SecurityUserLike | null): boolean => {
   if (!entity || isCollegePortalUser(entity)) return false;
-  if (isSuperAdminRecord(entity) || isSuperiorSuperAdmin(entity)) return true;
+  if (isSuperAdminRecord(entity) || isSuperiorSuperAdmin(entity) || isSystemAdministrator(entity)) {
+    return true;
+  }
   const ar = (entity.accessRole || '').trim().toLowerCase();
   const r = (entity.role || '').trim().toLowerCase();
   return (
     ar === 'system administrator' ||
     ar === 'system admin' ||
+    ar === 'super administrator' ||
     r === 'super admin' ||
     r === 'superadmin' ||
     r === 'super_admin' ||
+    r === 'super administrator' ||
     r === 'system administrator' ||
     r === 'system admin'
   );
+};
+
+/**
+ * Checks whether the current user is allowed to update, edit, move stages,
+ * log daily updates, reassign, or delete a project/Kanban task.
+ * - Regular users can ONLY modify tasks assigned to themselves.
+ * - Super Admin (including Superior Super Admin) and System Administrator have full access.
+ */
+export const canModifyTask = (
+  currentUser?: SecurityUserLike | null,
+  task?: { assigneeId?: string | number | null } | null
+): boolean => {
+  if (!currentUser || !task || isCollegePortalUser(currentUser)) return false;
+  if (isSuperAdminOrSystemAdmin(currentUser)) return true;
+  if (currentUser.id == null || task.assigneeId == null) return false;
+  return String(currentUser.id) === String(task.assigneeId);
 };
 
 const DAILY_REPORTS_EXACT_ROLES = new Set([

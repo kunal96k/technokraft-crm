@@ -319,7 +319,27 @@ export const AttendanceToolbar: React.FC<AttendanceToolbarProps> = ({
       )}
 
       {/* Filter Selects Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 text-xs">
+        {/* Filter by Staff Account Status (Default: Active Only) */}
+        <div>
+          <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
+            Staff Account Status
+          </label>
+          <select
+            value={filters.accountStatus || 'Active'}
+            onChange={(e) => onChange({ ...filters, accountStatus: e.target.value, employeeId: '' })}
+            className="w-full text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1.5 text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-purple-500/50 outline-none cursor-pointer"
+          >
+            <option value="Active">Active Staff Only (Default)</option>
+            <option value="active_pool">Active &amp; On Leave</option>
+            <option value="On Leave">On Leave</option>
+            <option value="Completed">Completed</option>
+            <option value="Inactive">Deactivated / Inactive</option>
+            <option value="Suspended">Suspended</option>
+            <option value="ALL">All Staff</option>
+          </select>
+        </div>
+
         {/* Filter by Department */}
         <div>
           <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">

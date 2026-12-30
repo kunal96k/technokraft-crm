@@ -21,6 +21,8 @@ import {
   markAllAsRead,
   NOTIFICATIONS_UPDATED_EVENT,
 } from '../../services/notificationService';
+import { getStoredToken, getStoredUser } from '../../services/authService';
+import { isCollegePortalUser } from '../../utils/securityUtils';
 
 export const NotificationDropdown: React.FC = () => {
   const navigate = useNavigate();
@@ -32,6 +34,10 @@ export const NotificationDropdown: React.FC = () => {
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const loadNotifications = useCallback(async () => {
+    const token = getStoredToken();
+    if (!token || isCollegePortalUser(getStoredUser()) || token.startsWith('tk_clg_')) {
+      return;
+    }
     try {
       setIsLoading(true);
       const res = await fetchNotifications({ size: 10 });

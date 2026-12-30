@@ -346,12 +346,12 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
     fetchCollegeOptions({ includeInternal: true, limit: 50 }).then((opts) => {
       setCollegeOptions(opts);
       const defaultInternal = opts.find((c) => c.isInternalDefault);
-      if (studentType === 'INTERNAL' && !collegeId && defaultInternal) {
+      if (employmentType === 'Intern' && studentType === 'INTERNAL' && !collegeId && defaultInternal) {
         setCollegeId(defaultInternal.id);
         setCollegeName(defaultInternal.collegeName);
       }
     });
-  }, [isOpen]);
+  }, [isOpen, employmentType]);
 
   // Dynamic dropdown options combining defaults + previously saved custom entries + initial employee
   const departmentOptions = useMemo(() => {
@@ -482,11 +482,29 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
       ? allowedModules
       : allowedModules.filter((m) => m !== 'settings' && m !== 'colleges');
 
+    const isIntern = employmentType === 'Intern';
+
+    if (!joiningDate || !joiningDate.trim()) {
+      setServerError('Joining Date is mandatory.');
+      return;
+    }
+
     const externalColleges = collegeOptions.filter((c) => !c.isInternalDefault);
-    if (studentType === 'EXTERNAL' && !collegeId && externalColleges.length > 0) {
+    if (isIntern && studentType === 'EXTERNAL' && !collegeId && externalColleges.length > 0) {
       setServerError('Please select the external partner college / institute.');
       return;
     }
+
+    const resolvedCollegeId = isIntern
+      ? (studentType === 'EXTERNAL'
+          ? collegeId
+          : (collegeOptions.find((c) => c.isInternalDefault)?.id ?? collegeId))
+      : undefined;
+    const resolvedCollegeName = isIntern
+      ? (studentType === 'EXTERNAL'
+          ? (collegeOptions.find((c) => c.id === collegeId)?.collegeName || collegeName)
+          : (collegeOptions.find((c) => c.isInternalDefault)?.collegeName || 'TechnoKraft Services / Training'))
+      : undefined;
 
     const employeeData: Partial<Employee> = {
       firstName: firstName.trim(),
@@ -503,17 +521,13 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
       role: finalRole,
       reportingManager: typeof reportingManager === 'string' ? reportingManager : (reportingManager as any)?.target?.value || '',
       employmentType,
-      studentType,
-      collegeId: studentType === 'EXTERNAL'
-        ? collegeId
-        : (collegeOptions.find((c) => c.isInternalDefault)?.id ?? collegeId),
-      collegeName: studentType === 'EXTERNAL'
-        ? (collegeOptions.find((c) => c.id === collegeId)?.collegeName || collegeName)
-        : (collegeOptions.find((c) => c.isInternalDefault)?.collegeName || 'TechnoKraft Services / Training'),
-      academicYear: academicYear.trim() || undefined,
+      studentType: isIntern ? studentType : undefined,
+      collegeId: resolvedCollegeId,
+      collegeName: resolvedCollegeName,
+      academicYear: isIntern ? (academicYear.trim() || undefined) : undefined,
       workMode: workMode.trim() || undefined,
       joiningDate,
-      internshipEndDate: internshipEndDate || undefined,
+      internshipEndDate: isIntern ? (internshipEndDate || undefined) : undefined,
       status,
       crmAccess,
       accessRole: finalAccessRole as CrmAccessRole,
@@ -636,7 +650,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  First Name *
+                  First Name <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -651,7 +665,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Last Name *
+                  Last Name <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -666,7 +680,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Contact Phone *
+                  Contact Phone <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -738,7 +752,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Employee ID Code *
+                  Employee ID Code <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -752,7 +766,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Company Work Email *
+                  Company Work Email <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="email"
@@ -769,7 +783,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Department *
+                  Department <span className="text-rose-500">*</span>
                 </label>
                 <select
                   value={isOtherDepartment ? '__OTHER__' : department}
@@ -822,7 +836,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Designation / Role *
+                  Designation / Role <span className="text-rose-500">*</span>
                 </label>
                 <select
                   value={isOtherRole ? '__OTHER__' : role}
@@ -892,7 +906,14 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                 </label>
                 <select
                   value={employmentType}
-                  onChange={(e) => setEmploymentType(e.target.value as any)}
+                  onChange={(e) => {
+                    const nextType = e.target.value as EmploymentType;
+                    setEmploymentType(nextType);
+                    if (nextType !== 'Intern') {
+                      setAcademicYear('');
+                      setInternshipEndDate('');
+                    }
+                  }}
                   className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none"
                 >
                   <option value="Intern">Intern</option>
@@ -902,95 +923,99 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                 </select>
               </div>
 
-              {/* Affiliation: Internal vs External */}
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Affiliation Category *
-                </label>
-                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStudentType('INTERNAL');
-                      const internalOpt = collegeOptions.find((c) => c.isInternalDefault);
-                      setCollegeId(internalOpt?.id);
-                      setCollegeName(internalOpt?.collegeName || 'TechnoKraft Services / Training');
-                    }}
-                    className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
-                      studentType === 'INTERNAL'
-                        ? 'bg-white dark:bg-slate-900 text-[#5B4DB7] dark:text-purple-300 shadow-2xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    Internal
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStudentType('EXTERNAL');
-                      if (collegeId && collegeOptions.find((c) => c.id === collegeId)?.isInternalDefault) {
-                        setCollegeId(undefined);
-                        setCollegeName('');
-                      }
-                    }}
-                    className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
-                      studentType === 'EXTERNAL'
-                        ? 'bg-white dark:bg-slate-900 text-[#5B4DB7] dark:text-purple-300 shadow-2xs'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    External
-                  </button>
-                </div>
-              </div>
+              {employmentType === 'Intern' && (
+                <>
+                  {/* Affiliation: Internal vs External */}
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      Affiliation Category <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStudentType('INTERNAL');
+                          const internalOpt = collegeOptions.find((c) => c.isInternalDefault);
+                          setCollegeId(internalOpt?.id);
+                          setCollegeName(internalOpt?.collegeName || 'TechnoKraft Services / Training');
+                        }}
+                        className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                          studentType === 'INTERNAL'
+                            ? 'bg-white dark:bg-slate-900 text-[#5B4DB7] dark:text-purple-300 shadow-2xs'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        Internal
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStudentType('EXTERNAL');
+                          if (collegeId && collegeOptions.find((c) => c.id === collegeId)?.isInternalDefault) {
+                            setCollegeId(undefined);
+                            setCollegeName('');
+                          }
+                        }}
+                        className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                          studentType === 'EXTERNAL'
+                            ? 'bg-white dark:bg-slate-900 text-[#5B4DB7] dark:text-purple-300 shadow-2xs'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        External
+                      </button>
+                    </div>
+                  </div>
 
-              {/* Institute / College Selector */}
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  {studentType === 'EXTERNAL' ? 'Partner College / Institute *' : 'Training Institute *'}
-                </label>
-                {studentType === 'INTERNAL' ? (
-                  <input
-                    type="text"
-                    readOnly
-                    value={collegeOptions.find((c) => c.isInternalDefault)?.collegeName || collegeName || 'TechnoKraft Services / Training'}
-                    className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3 py-2 text-slate-700 dark:text-slate-200 font-medium cursor-not-allowed"
-                  />
-                ) : (
-                  <CollegeSearchSelect
-                    value={collegeId ?? ''}
-                    includeInternal={false}
-                    required
-                    allowClear={false}
-                    initialLabel={collegeName}
-                    placeholder="Search partner college by name, code, or city..."
-                    onChange={(pickedId, opt) => {
-                      setCollegeId(pickedId);
-                      setCollegeName(opt?.collegeName || '');
-                    }}
-                  />
-                )}
-              </div>
+                  {/* Institute / College Selector */}
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      {studentType === 'EXTERNAL' ? 'Partner College / Institute' : 'Training Institute'}{' '}
+                      <span className="text-rose-500">*</span>
+                    </label>
+                    {studentType === 'INTERNAL' ? (
+                      <input
+                        type="text"
+                        readOnly
+                        value={collegeOptions.find((c) => c.isInternalDefault)?.collegeName || collegeName || 'TechnoKraft Services / Training'}
+                        className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-3 py-2 text-slate-700 dark:text-slate-200 font-medium cursor-not-allowed"
+                      />
+                    ) : (
+                      <CollegeSearchSelect
+                        value={collegeId ?? ''}
+                        includeInternal={false}
+                        required
+                        allowClear={false}
+                        initialLabel={collegeName}
+                        placeholder="Search partner college by name, code, or city..."
+                        onChange={(pickedId, opt) => {
+                          setCollegeId(pickedId);
+                          setCollegeName(opt?.collegeName || '');
+                        }}
+                      />
+                    )}
+                  </div>
 
-              {/* Academic Year */}
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Year {employmentType === 'Intern' ? '*' : ''}
-                </label>
-                <select
-                  value={academicYear}
-                  required={employmentType === 'Intern'}
-                  onChange={(e) => setAcademicYear(e.target.value)}
-                  className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none"
-                >
-                  <option value="">Select Year</option>
-                  {ACADEMIC_YEAR_OPTIONS.map((yr) => (
-                    <option key={yr} value={yr}>
-                      {yr}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                  {/* Academic Year (Optional) */}
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      Year <span className="text-slate-400 font-normal">(Optional)</span>
+                    </label>
+                    <select
+                      value={academicYear}
+                      onChange={(e) => setAcademicYear(e.target.value)}
+                      className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none"
+                    >
+                      <option value="">Select Year (Optional)</option>
+                      {ACADEMIC_YEAR_OPTIONS.map((yr) => (
+                        <option key={yr} value={yr}>
+                          {yr}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </>
+              )}
 
               {/* Work Mode */}
               <div>
@@ -1012,27 +1037,30 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Joining Date
+                  Joining Date <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="date"
+                  required
                   value={joiningDate}
                   onChange={(e) => setJoiningDate(e.target.value)}
                   className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none"
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Internship End Date (Optional)
-                </label>
-                <input
-                  type="date"
-                  value={internshipEndDate}
-                  onChange={(e) => setInternshipEndDate(e.target.value)}
-                  className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none"
-                />
-              </div>
+              {employmentType === 'Intern' && (
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Internship End Date <span className="text-slate-400 font-normal">(Optional)</span>
+                  </label>
+                  <input
+                    type="date"
+                    value={internshipEndDate}
+                    onChange={(e) => setInternshipEndDate(e.target.value)}
+                    className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none"
+                  />
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -1043,7 +1071,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                   onChange={(e) => {
                     const newStatus = e.target.value as EmployeeStatus;
                     setStatus(newStatus);
-                    if (newStatus === 'Inactive' || newStatus === 'Suspended') {
+                    if (newStatus === 'Inactive' || newStatus === 'Suspended' || newStatus === 'Completed') {
                       setCrmAccess(false);
                     } else if (newStatus === 'Active') {
                       setCrmAccess(true);
@@ -1052,8 +1080,9 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                   className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none"
                 >
                   <option value="Active">Active</option>
-                  <option value="Inactive">Inactive</option>
                   <option value="On Leave">On Leave</option>
+                  <option value="Completed">Completed</option>
+                  <option value="Inactive">Inactive</option>
                   <option value="Suspended">Suspended</option>
                 </select>
               </div>
@@ -1073,7 +1102,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
                     <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                      Shift Start Time *
+                      Shift Start Time <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="time"
@@ -1089,7 +1118,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
 
                   <div>
                     <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                      Shift End Time *
+                      Shift End Time <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="time"
@@ -1145,7 +1174,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
               <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 <div>
                   <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    Assigned CRM Access Role *
+                    Assigned CRM Access Role <span className="text-rose-500">*</span>
                   </label>
                   <select
                     value={isOtherAccessRole ? '__OTHER__' : accessRole}

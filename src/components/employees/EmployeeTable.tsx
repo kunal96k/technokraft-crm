@@ -315,7 +315,7 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({
                 {/* Department */}
                 <td className="py-3.5 px-3 whitespace-nowrap font-medium text-slate-800 dark:text-slate-200">
                   <div>{emp.department}</div>
-                  {(emp.collegeName || emp.academicYear) && (
+                  {emp.employmentType === 'Intern' && (emp.collegeName || emp.academicYear) && (
                     <div className="text-[10px] font-normal text-purple-600 dark:text-purple-400 truncate max-w-[165px]">
                       {emp.studentType === 'EXTERNAL' ? emp.collegeName : 'Internal'}
                       {emp.academicYear ? ` • ${emp.academicYear}` : ''}

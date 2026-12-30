@@ -11,14 +11,17 @@ import {
 import { ProjectTaskRecord, TaskStatus } from '../../types/projects';
 import { ProjectColumn, ProjectColumnDef } from './ProjectColumn';
 import { ProjectTaskCard } from './ProjectTaskCard';
+import { useAuth } from '../../context/AuthContext';
+import { canModifyTask } from '../../utils/securityUtils';
 
 interface ProjectBoardProps {
   tasks: ProjectTaskRecord[];
-  onMoveStage: (id: number, newStage: TaskStatus, defectNotes?: string) => void;
+  onMoveStage?: (id: number, newStage: TaskStatus, defectNotes?: string) => void;
   onSelectTask: (task: ProjectTaskRecord) => void;
-  onDelete: (task: ProjectTaskRecord) => void;
-  onQuickAdd: (status: TaskStatus) => void;
+  onDelete?: (task: ProjectTaskRecord) => void;
+  onQuickAdd?: (status: TaskStatus) => void;
   onOpenDailyUpdate?: (task: ProjectTaskRecord) => void;
+  readOnly?: boolean;
 }
 
 export const WORKFLOW_COLUMNS_CONFIG: ProjectColumnDef[] = [
@@ -95,7 +98,9 @@ export const ProjectBoard: React.FC<ProjectBoardProps> = ({
   onDelete,
   onQuickAdd,
   onOpenDailyUpdate,
+  readOnly = false,
 }) => {
+  const { user: authUser } = useAuth();
   const [activeId, setActiveId] = useState<string | null>(null);
 
   const sensors = useSensors(
@@ -109,6 +114,9 @@ export const ProjectBoard: React.FC<ProjectBoardProps> = ({
   const activeTask = tasks.find((t) => String(t.id) === activeId);
 
   const handleDragStart = (event: DragStartEvent) => {
+    if (readOnly) return;
+    const sourceTask = tasks.find((t) => String(t.id) === String(event.active.id));
+    if (!sourceTask || !canModifyTask(authUser, sourceTask)) return;
     setActiveId(String(event.active.id));
   };
 
@@ -116,10 +124,10 @@ export const ProjectBoard: React.FC<ProjectBoardProps> = ({
     const { active, over } = event;
     setActiveId(null);
 
-    if (!over) return;
+    if (readOnly || !over || !onMoveStage) return;
 
     const sourceTask = tasks.find((t) => String(t.id) === String(active.id));
-    if (!sourceTask) return;
+    if (!sourceTask || !canModifyTask(authUser, sourceTask)) return;
 
     let destinationStatus: TaskStatus | null = null;
 
@@ -137,6 +145,45 @@ export const ProjectBoard: React.FC<ProjectBoardProps> = ({
     }
   };
 
+  const getColumnTasks = (colId: TaskStatus) => {
+    if (readOnly) {
+      if (colId === 'IN_PROGRESS') {
+        return tasks.filter((t) => t.status === 'IN_PROGRESS' || t.status === 'REVISION_REQUIRED');
+      }
+      if (colId === 'COMPLETED') {
+        return tasks.filter((t) => t.status === 'COMPLETED' || t.status === 'APPROVED');
+      }
+    }
+    return tasks.filter((t) => t.status === colId);
+  };
+
+  const boardColumnsMarkup = (
+    <div className="w-full overflow-x-auto pb-4 h-[calc(100vh-275px)] min-h-[580px]">
+      <div className="flex gap-4 items-stretch min-w-max h-full">
+        {WORKFLOW_COLUMNS_CONFIG.map((col) => {
+          const colTasks = getColumnTasks(col.id);
+          return (
+            <ProjectColumn
+              key={col.id}
+              column={col}
+              tasks={colTasks}
+              onSelectTask={onSelectTask}
+              onMoveStage={readOnly ? undefined : onMoveStage}
+              onDelete={readOnly ? undefined : onDelete}
+              onQuickAdd={readOnly ? undefined : onQuickAdd}
+              onOpenDailyUpdate={readOnly ? undefined : onOpenDailyUpdate}
+              readOnly={readOnly}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  if (readOnly) {
+    return boardColumnsMarkup;
+  }
+
   return (
     <DndContext
       sensors={sensors}
@@ -144,25 +191,7 @@ export const ProjectBoard: React.FC<ProjectBoardProps> = ({
       onDragEnd={handleDragEnd}
     >
       {/* Viewport-locked Kanban container identical to PipelineBoard */}
-      <div className="w-full overflow-x-auto pb-4 h-[calc(100vh-275px)] min-h-[580px]">
-        <div className="flex gap-4 items-stretch min-w-max h-full">
-          {WORKFLOW_COLUMNS_CONFIG.map((col) => {
-            const colTasks = tasks.filter((t) => t.status === col.id);
-            return (
-              <ProjectColumn
-                key={col.id}
-                column={col}
-                tasks={colTasks}
-                onSelectTask={onSelectTask}
-                onMoveStage={onMoveStage}
-                onDelete={onDelete}
-                onQuickAdd={onQuickAdd}
-                onOpenDailyUpdate={onOpenDailyUpdate}
-              />
-            );
-          })}
-        </div>
-      </div>
+      {boardColumnsMarkup}
 
       {/* Dragging Overlay */}
       <DragOverlay>

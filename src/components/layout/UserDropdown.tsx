@@ -19,6 +19,7 @@ import { useTheme, ThemeMode } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { UserProfileModal } from '../profile/UserProfileModal';
+import { CollegeAccountModal } from '../profile/CollegeAccountModal';
 import { ChangePasswordModal } from '../profile/ChangePasswordModal';
 import { LogoutConfirmModal } from './LogoutConfirmModal';
 import { useLiveWorkingTime } from '../../utils/workingHoursUtils';
@@ -46,6 +47,7 @@ export const UserDropdown: React.FC<UserDropdownProps> = ({ user, onRoleChange }
   const [isOpen, setIsOpen] = useState(false);
   const [showRoleSelector, setShowRoleSelector] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [isCollegeAccountModalOpen, setIsCollegeAccountModalOpen] = useState(false);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [imageError, setImageError] = useState(false);
@@ -214,7 +216,7 @@ export const UserDropdown: React.FC<UserDropdownProps> = ({ user, onRoleChange }
                         {authUser?.collegeName || 'Partner College'}
                       </span>
                       <span className="text-slate-600 dark:text-slate-400 truncate">
-                        {authUser?.collegeDesignation || authUser?.role || 'Authority'} • Read-Only Portal
+                        {authUser?.collegeDesignation || authUser?.role || 'Authority'} • {authUser?.collegeCode || 'College Portal'}
                       </span>
                     </div>
                   ) : (
@@ -271,8 +273,8 @@ export const UserDropdown: React.FC<UserDropdownProps> = ({ user, onRoleChange }
 
               {/* Menu Items */}
               <div className="py-1">
-                {/* 1. My Profile (Employee CRM only; College Authority users manage credentials via Reset Password) */}
-                {!isCollegePortal && (
+                {/* 1. My Profile / College Authority Account */}
+                {!isCollegePortal ? (
                   <button
                     type="button"
                     onClick={() => {
@@ -283,6 +285,18 @@ export const UserDropdown: React.FC<UserDropdownProps> = ({ user, onRoleChange }
                   >
                     <User className="w-4 h-4 text-slate-400" />
                     <span>My Profile</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsOpen(false);
+                      setIsCollegeAccountModalOpen(true);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-[#5B4DB7] dark:hover:text-purple-300 transition-colors text-left cursor-pointer"
+                  >
+                    <User className="w-4 h-4 text-slate-400" />
+                    <span>Authority Account Info</span>
                   </button>
                 )}
 
@@ -401,6 +415,14 @@ export const UserDropdown: React.FC<UserDropdownProps> = ({ user, onRoleChange }
       <UserProfileModal
         isOpen={isProfileModalOpen}
         onClose={() => setIsProfileModalOpen(false)}
+      />
+
+      {/* College Authority Read-Only Account Overview */}
+      <CollegeAccountModal
+        isOpen={isCollegeAccountModalOpen}
+        onClose={() => setIsCollegeAccountModalOpen(false)}
+        user={authUser}
+        onOpenChangePassword={() => setIsPasswordModalOpen(true)}
       />
 
       {/* Reset Password Modal */}

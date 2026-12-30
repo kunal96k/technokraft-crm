@@ -911,6 +911,7 @@ export const AttendanceReportModal: React.FC<AttendanceReportModalProps> = ({
               <div className="flex flex-wrap gap-1.5">
                 {[
                   { id: 'Active', label: 'Active', tag: 'Default' },
+                  { id: 'Completed', label: 'Completed' },
                   { id: 'Inactive', label: 'Deactivated / Inactive' },
                   { id: 'Suspended', label: 'Suspended' },
                   { id: 'All', label: 'All Accounts' },

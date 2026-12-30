@@ -45,6 +45,7 @@ export interface EmployeeSummaryData {
   presentToday: number;
   currentlyWorking: number;
   onLeave?: number;
+  completed?: number;
   inactive: number;
   suspended?: number;
   departmentCounts?: Record<string, number>;
@@ -71,7 +72,7 @@ export async function fetchEmployeeFilterOptions(): Promise<EmployeeFilterOption
       departments: getAllDepartments(data.departments || []),
       roles: getAllRoles(data.roles || []),
       accessRoles: data.accessRoles?.length ? data.accessRoles : ['Super Admin', 'Admin', 'Manager', 'Sales Executive', 'Business Analyst', 'Employee'],
-      statuses: data.statuses?.length ? data.statuses : ['Active', 'On Leave', 'Inactive', 'Suspended'],
+      statuses: data.statuses?.length ? data.statuses : ['Active', 'On Leave', 'Completed', 'Inactive', 'Suspended'],
       workStatuses: data.workStatuses?.length ? data.workStatuses : ['Working', 'Break', 'Logged Out', 'Offline', 'On Leave'],
       employmentTypes: data.employmentTypes?.length ? data.employmentTypes : ['Full Time', 'Part Time', 'Contract', 'Intern'],
       managers: data.managers || [],
@@ -83,7 +84,7 @@ export async function fetchEmployeeFilterOptions(): Promise<EmployeeFilterOption
       departments: getAllDepartments(),
       roles: getAllRoles(),
       accessRoles: ['Super Admin', 'Admin', 'Manager', 'Sales Executive', 'Business Analyst', 'Employee'],
-      statuses: ['Active', 'On Leave', 'Inactive', 'Suspended'],
+      statuses: ['Active', 'On Leave', 'Completed', 'Inactive', 'Suspended'],
       workStatuses: ['Working', 'Break', 'Logged Out', 'Offline', 'On Leave'],
       employmentTypes: ['Full Time', 'Part Time', 'Contract', 'Intern'],
       managers: [],
@@ -199,6 +200,7 @@ export async function fetchEmployeeSummary(): Promise<EmployeeSummaryData> {
       presentToday: data.presentToday || 0,
       currentlyWorking: data.currentlyWorking || 0,
       onLeave: data.onLeave || 0,
+      completed: data.completed || 0,
       inactive: data.inactive || 0,
       suspended: data.suspended || 0,
       departmentCounts: data.departmentCounts || {},
@@ -213,6 +215,7 @@ export async function fetchEmployeeSummary(): Promise<EmployeeSummaryData> {
       presentToday: 0,
       currentlyWorking: 0,
       onLeave: 0,
+      completed: 0,
       inactive: 0,
       suspended: 0,
       departmentCounts: {},

@@ -69,8 +69,17 @@ export function setStoredAuth(token: string, user: AuthUser, rememberMe: boolean
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
     sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
     sessionStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
-    // Persist current Indian Standard Time date of session
-    setStoredISTDate(getISTDateString());
+    const isCollege =
+      user?.userType === 'COLLEGE_USER' ||
+      ((user?.accessRole || '').trim().toLowerCase() === 'college authority' && !!user?.collegeId) ||
+      token.startsWith('tk_clg_');
+    if (isCollege) {
+      localStorage.removeItem(SESSION_IST_DATE_KEY);
+      sessionStorage.removeItem(SESSION_IST_DATE_KEY);
+    } else {
+      // Persist current Indian Standard Time date of session for Employee EOD rollover checks
+      setStoredISTDate(getISTDateString());
+    }
   } catch (e) {
     console.error('[AuthService] Storage write error:', e);
   }
@@ -109,6 +118,9 @@ export async function login(credentials: LoginCredentials): Promise<LoginRespons
   }
 
   const data: LoginResponse = await res.json();
+  try {
+    sessionStorage.removeItem(LOGOUT_REASON_KEY);
+  } catch { }
   setStoredAuth(data.token, data.user, credentials.rememberMe);
   return data;
 }
@@ -168,6 +180,9 @@ export async function logout(): Promise<void> {
       console.warn('[AuthService] Logout request warning:', error);
     }
   }
+  try {
+    sessionStorage.removeItem(LOGOUT_REASON_KEY);
+  } catch { }
   clearStoredAuth();
 }
 

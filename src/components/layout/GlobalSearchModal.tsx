@@ -22,6 +22,8 @@ import { OpportunityRecord, ProposalRecord } from '../../types/opportunities';
 import { Lead } from '../../types/leads';
 import { Employee } from '../../types/employees';
 import { useAuth } from '../../context/AuthContext';
+import { getStoredToken } from '../../services/authService';
+import { isCollegePortalUser } from '../../utils/securityUtils';
 import { isSystemAdministrator } from '../../utils/securityUtils';
 
 interface GlobalSearchModalProps {
@@ -59,13 +61,15 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({ isOpen, on
   }, [isOpen]);
 
   useEffect(() => {
-    if (isOpen) {
-      fetchOpportunities({ size: 50 }).then((res) => setOpportunities(res.content || [])).catch(() => {});
-      fetchProposals({ size: 50 }).then((res) => setProposals(res.content || [])).catch(() => {});
-      fetchLeads({ size: 50 }).then((res) => setLeads(res.content || [])).catch(() => {});
-      fetchEmployees({ size: 50 }).then((res) => setEmployees(res.content || [])).catch(() => {});
+    const token = getStoredToken();
+    if (!isOpen || !token || isCollegePortalUser(authUser) || token.startsWith('tk_clg_')) {
+      return;
     }
-  }, [isOpen]);
+    fetchOpportunities({ size: 50 }).then((res) => setOpportunities(res.content || [])).catch(() => {});
+    fetchProposals({ size: 50 }).then((res) => setProposals(res.content || [])).catch(() => {});
+    fetchLeads({ size: 50 }).then((res) => setLeads(res.content || [])).catch(() => {});
+    fetchEmployees({ size: 50 }).then((res) => setEmployees(res.content || [])).catch(() => {});
+  }, [isOpen, authUser]);
 
   const oppItems: SearchItem[] = opportunities.map((o) => ({
     id: `opp-${o.id}`,
