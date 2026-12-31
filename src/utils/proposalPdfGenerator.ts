@@ -145,22 +145,25 @@ export function resolveMilestones(proposal: ProposalRecord): { title: string; pe
     }));
   }
 
-  const total = Number(proposal.amount) || 0;
+  const total = Math.round(((Number(proposal.amount) || 0) + Number.EPSILON) * 100) / 100;
+  const p1 = Math.round((total * 0.3 + Number.EPSILON) * 100) / 100;
+  const p2 = Math.round((total * 0.4 + Number.EPSILON) * 100) / 100;
+  const p3 = Math.round((total - p1 - p2 + Number.EPSILON) * 100) / 100;
   return [
     {
       title: 'Phase 1: Project Kickoff, Technical Architecture & Solution Specification',
       percentage: 30,
-      amount: Math.round(total * 0.3),
+      amount: p1,
     },
     {
       title: 'Phase 2: Core Engineering, UI/UX Implementation & Module Integration',
       percentage: 40,
-      amount: Math.round(total * 0.4),
+      amount: p2,
     },
     {
       title: 'Phase 3: Production UAT, Cutover & Handover',
       percentage: 30,
-      amount: Math.round(total * 0.3),
+      amount: p3,
     },
   ];
 }
@@ -1265,7 +1268,7 @@ export async function createProposalJsPdf(proposal: ProposalRecord): Promise<jsP
     `${idx + 1}`,
     m.title,
     `Phase ${idx + 1} (${m.percentage}%)`,
-    `INR ${m.amount.toLocaleString('en-IN')}`,
+    formatCurrencyINR(m.amount, { prefix: 'INR' }),
   ]);
 
   autoTable(doc, {
@@ -1314,9 +1317,9 @@ export async function createProposalJsPdf(proposal: ProposalRecord): Promise<jsP
       item.notes ? `${item.description}\n(${item.notes})` : item.description,
       item.provider || 'AWS',
       item.billingCycle || 'monthly',
-      `INR ${item.unitCost.toLocaleString('en-IN')}`,
+      formatCurrencyINR(item.unitCost, { prefix: 'INR' }),
       `${item.quantity}`,
-      `INR ${item.totalCost.toLocaleString('en-IN')}`,
+      formatCurrencyINR(item.totalCost, { prefix: 'INR' }),
     ]);
 
     autoTable(doc, {
@@ -1368,9 +1371,9 @@ export async function createProposalJsPdf(proposal: ProposalRecord): Promise<jsP
       `${idx + 1}`,
       item.notes ? `${item.description}\n(${item.notes})` : item.description,
       item.billingCycle || 'monthly',
-      `INR ${item.unitCost.toLocaleString('en-IN')}`,
+      formatCurrencyINR(item.unitCost, { prefix: 'INR' }),
       `${item.quantity}`,
-      `INR ${item.totalCost.toLocaleString('en-IN')}`,
+      formatCurrencyINR(item.totalCost, { prefix: 'INR' }),
     ]);
 
     autoTable(doc, {
@@ -1465,18 +1468,18 @@ export async function createProposalJsPdf(proposal: ProposalRecord): Promise<jsP
   // Breakdown lines
   let sumY = currentY + 9;
   doc.text('Development Milestones:', summaryBoxX + 3.5, sumY);
-  doc.text(`INR ${devAmount.toLocaleString('en-IN')}`, summaryBoxX + summaryBoxWidth - 3.5, sumY, { align: 'right' });
+  doc.text(formatCurrencyINR(devAmount, { prefix: 'INR' }), summaryBoxX + summaryBoxWidth - 3.5, sumY, { align: 'right' });
   sumY += 3.6;
 
   if (hostingEnabled) {
     doc.text('Cloud Hosting (AWS):', summaryBoxX + 3.5, sumY);
-    doc.text(`INR ${hostingSubtotal.toLocaleString('en-IN')}`, summaryBoxX + summaryBoxWidth - 3.5, sumY, { align: 'right' });
+    doc.text(formatCurrencyINR(hostingSubtotal, { prefix: 'INR' }), summaryBoxX + summaryBoxWidth - 3.5, sumY, { align: 'right' });
     sumY += 3.6;
   }
 
   if (servicesEnabled) {
     doc.text('Managed Services / AMC:', summaryBoxX + 3.5, sumY);
-    doc.text(`INR ${servicesSubtotal.toLocaleString('en-IN')}`, summaryBoxX + summaryBoxWidth - 3.5, sumY, { align: 'right' });
+    doc.text(formatCurrencyINR(servicesSubtotal, { prefix: 'INR' }), summaryBoxX + summaryBoxWidth - 3.5, sumY, { align: 'right' });
     sumY += 3.6;
   }
 
@@ -1493,7 +1496,7 @@ export async function createProposalJsPdf(proposal: ProposalRecord): Promise<jsP
   doc.text('TOTAL COMMERCIAL VALUE:', summaryBoxX + 4, totalRowY + 4);
 
   doc.setFontSize(8.8);
-  doc.text(`INR ${grandTotal.toLocaleString('en-IN')}`, summaryBoxX + 4, totalRowY + 8);
+  doc.text(formatCurrencyINR(grandTotal, { prefix: 'INR' }), summaryBoxX + 4, totalRowY + 8);
 
   currentY += lowerBoxHeight + 4.5;
 

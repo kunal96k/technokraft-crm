@@ -7,7 +7,8 @@ import {
   EmployeeTerminationPayload,
 } from '../types/employees';
 import { authFetch } from './apiClient';
-import { getAllDepartments, getAllRoles } from '../utils/customEmployeeFields';
+import { getAllDepartments } from '../utils/customEmployeeFields';
+import { fetchRoleOptions } from './roleMasterService';
 
 const API_BASE_URL = (import.meta.env?.VITE_API_BASE_URL as string)?.replace(/\/leads$/, '') || '';
 const EMPLOYEES_API_URL = `${API_BASE_URL}/api/employees`;
@@ -70,7 +71,7 @@ export async function fetchEmployeeFilterOptions(): Promise<EmployeeFilterOption
     const data: EmployeeFilterOptions = await res.json();
     return {
       departments: getAllDepartments(data.departments || []),
-      roles: getAllRoles(data.roles || []),
+      roles: data.roles || [],
       accessRoles: data.accessRoles?.length ? data.accessRoles : ['Super Admin', 'Admin', 'Manager', 'Sales Executive', 'Business Analyst', 'Employee'],
       statuses: data.statuses?.length ? data.statuses : ['Active', 'On Leave', 'Completed', 'Inactive', 'Suspended'],
       workStatuses: data.workStatuses?.length ? data.workStatuses : ['Working', 'Break', 'Logged Out', 'Offline', 'On Leave'],
@@ -82,7 +83,7 @@ export async function fetchEmployeeFilterOptions(): Promise<EmployeeFilterOption
     console.warn('[EmployeeService] Failed to fetch dynamic filter options from backend, using fallbacks:', error);
     return {
       departments: getAllDepartments(),
-      roles: getAllRoles(),
+      roles: [],
       accessRoles: ['Super Admin', 'Admin', 'Manager', 'Sales Executive', 'Business Analyst', 'Employee'],
       statuses: ['Active', 'On Leave', 'Completed', 'Inactive', 'Suspended'],
       workStatuses: ['Working', 'Break', 'Logged Out', 'Offline', 'On Leave'],
@@ -94,9 +95,18 @@ export async function fetchEmployeeFilterOptions(): Promise<EmployeeFilterOption
 }
 
 /**
- * Fetch distinct employee roles/designations dynamically from the database
+ * Fetch distinct employee roles/designations dynamically from Role Master database
  */
 export async function fetchEmployeeRoles(): Promise<string[]> {
+  try {
+    const roleOptions = await fetchRoleOptions({ includeInactive: false, limit: 200 });
+    if (Array.isArray(roleOptions) && roleOptions.length > 0) {
+      return roleOptions.map((r) => r.roleName).filter(Boolean);
+    }
+  } catch (err) {
+    console.warn('[EmployeeService] Failed to fetch /api/roles/options, falling back to /api/employees/roles:', err);
+  }
+
   try {
     const res = await authFetch(`${EMPLOYEES_API_URL}/roles`, {
       method: 'GET',
@@ -110,16 +120,6 @@ export async function fetchEmployeeRoles(): Promise<string[]> {
     }
   } catch (err) {
     console.warn('[EmployeeService] Failed to fetch /roles from server, falling back:', err);
-  }
-
-  // Fallback to filter-options
-  try {
-    const filterOptions = await fetchEmployeeFilterOptions();
-    if (filterOptions?.roles?.length) {
-      return filterOptions.roles;
-    }
-  } catch (err) {
-    console.warn('[EmployeeService] Fallback filterOptions failed:', err);
   }
 
   return [];

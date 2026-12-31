@@ -48,13 +48,23 @@ export async function authFetch(url: string, init: RequestInit = {}): Promise<Re
       const isPublicAuthPage =
         currentPath.includes('/login') ||
         currentPath.includes('/forgot-password') ||
-        currentPath.includes('/reset-password');
+        currentPath.includes('/reset-password') ||
+        currentPath.startsWith('/verify');
 
       if (!isPublicAuthPage) {
         console.warn('[ApiClient] 401 Unauthorized received. Session expired or missing. Redirecting to login.');
         const storedUser = getStoredUser();
         const isCollege = isCollegePortalUser(storedUser) || Boolean(token && token.startsWith('tk_clg_'));
-        if (isCollege) {
+        let errCode = '';
+        try {
+          const errBody = await res.clone().json().catch(() => null);
+          errCode = String(errBody?.code || '').toUpperCase();
+        } catch { }
+        if (errCode === 'SESSION_REVOKED') {
+          sessionStorage.setItem(LOGOUT_REASON_KEY, 'session_revoked');
+        } else if (errCode === 'EOD_AUTO_LOGOUT') {
+          sessionStorage.setItem(LOGOUT_REASON_KEY, 'eod_auto_logout');
+        } else if (isCollege || errCode === 'COLLEGE_SESSION_CLOSED') {
           sessionStorage.setItem(LOGOUT_REASON_KEY, 'college_session_closed');
         }
         clearStoredAuth();

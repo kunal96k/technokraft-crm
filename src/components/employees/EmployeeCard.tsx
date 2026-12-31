@@ -22,6 +22,7 @@ import {
   AttendanceStatusBadge,
   WorkStatusBadge,
 } from './EmployeeStatusBadge';
+import { RoleLogoBadge } from '../common/RoleLogoBadge';
 import { buildSafeApiUrl } from '../../utils/urlUtils';
 import { useAuth } from '../../context/AuthContext';
 import { isSuperAdminRecord, isSuperiorSuperAdmin, shouldMaskForSecurity } from '../../utils/securityUtils';
@@ -109,8 +110,11 @@ export const EmployeeCard: React.FC<EmployeeCardProps> = ({
                 {employee.employeeCode}
               </span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {employee.role} • {employee.department}
+            <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 flex-wrap">
+              {employee.roleLogo && (
+                <RoleLogoBadge roleName={employee.role} roleLogo={employee.roleLogo} size="xs" />
+              )}
+              <span>{employee.role} • {employee.department}</span>
             </p>
             {employee.employmentType === 'Intern' && (employee.collegeName || employee.academicYear) && (
               <p className="text-[10px] font-medium text-[#5B4DB7] dark:text-purple-400 mt-0.5 truncate max-w-[200px]">

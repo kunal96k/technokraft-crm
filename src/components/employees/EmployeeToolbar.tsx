@@ -33,7 +33,7 @@ export const EmployeeToolbar: React.FC<EmployeeToolbarProps> = ({
           type="text"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search employees by name, email, employee code, role..."
+          placeholder="Search employees by name or email..."
           className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 pl-9 pr-8 py-2.5 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-all"
         />
         {searchQuery && (

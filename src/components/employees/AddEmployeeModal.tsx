@@ -33,7 +33,6 @@ import {
   EmployeeStatus,
   CrmAccessRole,
   DEPARTMENTS,
-  EMPLOYEE_ROLES,
 } from '../../types/employees';
 import {
   ACADEMIC_YEAR_OPTIONS,
@@ -44,14 +43,11 @@ import {
 import { fetchCollegeOptions } from '../../services/collegeService';
 import {
   getAllDepartments,
-  getAllRoles,
   saveCustomDepartment,
-  saveCustomRole,
-  getCustomAccessRoles,
-  saveCustomAccessRole,
 } from '../../utils/customEmployeeFields';
 import { EmployeeSelect } from '../common/EmployeeSelect';
 import { CollegeSearchSelect } from '../common/CollegeSearchSelect';
+import { RoleSearchSelect } from '../common/RoleSearchSelect';
 import { isSuperAdminRecord, isSuperiorSuperAdmin, isSystemAdministrator } from '../../utils/securityUtils';
 import { useAuth } from '../../context/AuthContext';
 
@@ -64,9 +60,10 @@ export const SIDEBAR_MODULE_OPTIONS = [
   { id: 'communication', label: 'Communication Hub', desc: 'Corporate email dispatch, WhatsApp messaging & call logging', defaultFor: ['Admin', 'Manager', 'Sales Manager', 'Sales Executive', 'Project Manager'] },
   { id: 'reports', label: 'Performance & Reports', desc: 'Executive KPI reporting & conversion funnel analytics', defaultFor: ['Admin', 'Manager', 'Sales Manager', 'Project Manager'] },
   { id: 'employees', label: 'Attendance & Company Calendar', desc: 'Attendance logs & holiday calendar (Employee List & Audit Logs require System Administrator role)', defaultFor: ['Admin', 'Manager', 'Sales Manager'] },
-  { id: 'colleges', label: 'Colleges & Authorities (System Admin Only)', desc: 'Restricted exclusively to the System Administrator role (manage colleges & college logins)', defaultFor: ['System Administrator'] },
+  { id: 'colleges', label: 'Colleges & Authorities', desc: 'Manage partner colleges, college authority logins & monitor portal sessions', defaultFor: ['System Administrator'] },
+  { id: 'certificates', label: 'Certificates Management', desc: 'Issue, preview, print, email & revoke completion certificates with Role Master logos', defaultFor: ['System Administrator'] },
   { id: 'settings', label: 'System Settings (System Admin Only)', desc: 'Restricted exclusively to the System Administrator role (not available to Super Admin)', defaultFor: ['System Administrator'] },
-  { id: 'project-budget', label: 'All Projects Amount / Budget', desc: 'Confidential: show ₹ budget badge & contract value in All Projects (Super Admin always has access)', defaultFor: [] },
+  { id: 'project-budget', label: 'All Projects Amount / Budget', desc: 'Confidential: show ₹ budget badge & contract value in All Projects (System Admin always has access)', defaultFor: [] },
 ];
 
 export const getDefaultModulesForRole = (role: string): string[] => {
@@ -76,7 +73,7 @@ export const getDefaultModulesForRole = (role: string): string[] => {
     normRole === 'system admin' ||
     normRole === 'systemadministrator'
   ) {
-    return ['dashboard', 'leads', 'communication', 'follow-ups', 'opportunities', 'projects', 'reports', 'employees', 'colleges', 'settings'];
+    return ['dashboard', 'leads', 'communication', 'follow-ups', 'opportunities', 'projects', 'reports', 'employees', 'colleges', 'certificates', 'settings', 'project-budget'];
   }
   if (normRole.includes('admin') || normRole.includes('super admin')) {
     return ['dashboard', 'leads', 'communication', 'follow-ups', 'opportunities', 'projects', 'reports', 'employees'];
@@ -271,13 +268,9 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
   const [forcePasswordReset, setForcePasswordReset] = useState(initialValues.forcePasswordReset);
   const [isAccountLocked, setIsAccountLocked] = useState(initialValues.isAccountLocked);
 
-  // Manual 'Other' input state for Department, Role/Designation, and CRM Access Role
+  // Manual 'Other' input state for Department
   const [isOtherDepartment, setIsOtherDepartment] = useState(false);
   const [customDepartment, setCustomDepartment] = useState('');
-  const [isOtherRole, setIsOtherRole] = useState(false);
-  const [customRole, setCustomRole] = useState('');
-  const [isOtherAccessRole, setIsOtherAccessRole] = useState(false);
-  const [customAccessRole, setCustomAccessRole] = useState('');
 
   // Target Settings
   const [monthlyRevenue, setMonthlyRevenue] = useState(initialValues.monthlyRevenue);
@@ -332,10 +325,6 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
     setInternshipEndDate(values.internshipEndDate);
     setIsOtherDepartment(false);
     setCustomDepartment('');
-    setIsOtherRole(false);
-    setCustomRole('');
-    setIsOtherAccessRole(false);
-    setCustomAccessRole('');
     setIsCompanyEmailManuallyEdited(false);
     setIsSubmitting(false);
     setServerError('');
@@ -361,46 +350,40 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
     ]);
   }, [department, initialEmployee?.department, isOtherDepartment]);
 
-  const roleOptions = useMemo(() => {
-    return getAllRoles([
-      role,
-      initialEmployee?.role,
-    ]);
-  }, [role, initialEmployee?.role, isOtherRole]);
-
-  const customAccessRoles = useMemo(() => {
-    const list = getCustomAccessRoles();
-    if (initialEmployee?.accessRole && !list.includes(initialEmployee.accessRole)) {
-      list.push(initialEmployee.accessRole);
+  const excludedAccessRoleNames = useMemo(() => {
+    if (isSuperiorTarget) return [] as string[];
+    const blocked: string[] = [];
+    if (!isSuperiorCaller && !isSysAdminCaller) {
+      blocked.push('System Administrator');
     }
-    return list;
-  }, [initialEmployee?.accessRole, isOtherAccessRole]);
+    if (!isSuperiorCaller) {
+      blocked.push('Super Admin');
+    }
+    return blocked;
+  }, [isSuperiorTarget, isSuperiorCaller, isSysAdminCaller]);
 
-  // Prefill Company Work Email as-is with Personal Email by default
+  // Auto-fill Company Work Email from Personal Email unless user has entered a separate Work Email
   const handlePersonalEmailChange = (val: string) => {
+    const prevPersonal = personalEmail;
     setPersonalEmail(val);
+    const isSameAsPrevPersonal = companyEmail.trim().toLowerCase() === prevPersonal.trim().toLowerCase();
     if (!isEditing) {
-      const isAutoGeneratedCompanyEmail = companyEmail.endsWith('@technokraftservices.com');
-      const isSameAsPrevPersonal = companyEmail === personalEmail;
-      if (!isCompanyEmailManuallyEdited || !companyEmail.trim() || isAutoGeneratedCompanyEmail || isSameAsPrevPersonal) {
+      if (!isCompanyEmailManuallyEdited || !companyEmail.trim() || isSameAsPrevPersonal) {
         setCompanyEmail(val);
+        setIsCompanyEmailManuallyEdited(false);
       }
+    } else if (!companyEmail.trim()) {
+      setCompanyEmail(val);
     }
   };
 
-  // Auto-generate company email & username if first & last name typed
+  // Auto-generate username only when first & last name are typed (never auto-generate Work Email)
   const handleNameBlur = () => {
     if (isEditing) return; // Do not overwrite existing employee credentials on blur
     const cleanFirst = firstName.trim().toLowerCase();
     const cleanLast = lastName.trim().toLowerCase();
-    if (cleanFirst && cleanLast) {
-      // Only default to @technokraftservices.com if no personal email was provided and user hasn't typed a custom email
-      if (!companyEmail.trim() && !personalEmail.trim() && !isCompanyEmailManuallyEdited) {
-        setCompanyEmail(`${cleanFirst}.${cleanLast}@technokraftservices.com`);
-      }
-      if (!username) {
-        setUsername(`${cleanFirst}.${cleanLast}`);
-      }
+    if (cleanFirst && cleanLast && !username) {
+      setUsername(`${cleanFirst}.${cleanLast}`);
     }
   };
 
@@ -445,33 +428,21 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
       saveCustomDepartment(finalDepartment);
     }
 
-    // Resolve final Designation / Role (manual 'Other' or selected)
-    let finalRole = (role || '').trim();
-    if (isOtherRole) {
-      const cleanCustomRole = customRole.trim();
-      if (!cleanCustomRole) {
-        setServerError('Please enter a custom designation / role name or choose an existing role.');
-        return;
-      }
-      finalRole = cleanCustomRole;
-      saveCustomRole(cleanCustomRole);
-    } else if (finalRole) {
-      saveCustomRole(finalRole);
+    // Resolve Designation / Role & CRM Access Role cleanly from DB Role Master selections
+    const finalRole = (role || '').trim();
+    if (!finalRole) {
+      setServerError('Please select a Designation / Role from Role Master.');
+      return;
     }
 
-    // Resolve final Assigned CRM Access Role (manual 'Other' or selected)
-    let finalAccessRole = (accessRole || '').trim();
-    if (isOtherAccessRole) {
-      const cleanCustomAccessRole = customAccessRole.trim();
-      if (!cleanCustomAccessRole) {
-        setServerError('Please enter a custom CRM access role or choose an existing role.');
-        return;
-      }
-      finalAccessRole = cleanCustomAccessRole;
-      saveCustomAccessRole(cleanCustomAccessRole);
-    } else if (finalAccessRole) {
-      saveCustomAccessRole(finalAccessRole);
+    const finalAccessRole = (accessRole || finalRole).trim();
+
+    const trimmedPersonalEmail = personalEmail.trim().toLowerCase();
+    if (!trimmedPersonalEmail) {
+      setServerError('Personal Email is mandatory.');
+      return;
     }
+    const resolvedWorkEmail = (companyEmail.trim() || trimmedPersonalEmail).toLowerCase();
 
     const fullName = `${firstName.trim()} ${lastName.trim()}`.trim();
     const initials = `${firstName[0] || ''}${lastName[0] || ''}`.toUpperCase();
@@ -480,7 +451,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
       isSystemAdministrator({ role: finalRole, accessRole: finalAccessRole });
     const sanitizedAllowedModules = sysAdminTarget
       ? allowedModules
-      : allowedModules.filter((m) => m !== 'settings' && m !== 'colleges');
+      : allowedModules.filter((m) => m !== 'settings');
 
     const isIntern = employmentType === 'Intern';
 
@@ -511,8 +482,8 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
       lastName: lastName.trim(),
       name: fullName || initialEmployee?.name || 'Employee',
       avatar: initials || initialEmployee?.avatar || 'EM',
-      email: companyEmail.trim().toLowerCase(),
-      personalEmail: personalEmail.trim(),
+      email: resolvedWorkEmail,
+      personalEmail: trimmedPersonalEmail,
       phone: phone.trim(),
       gender,
       dateOfBirth: dob || undefined,
@@ -576,8 +547,8 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
     }
   };
 
-  const effectiveTargetRole = isOtherRole ? customRole : role;
-  const effectiveTargetAccessRole = isOtherAccessRole ? customAccessRole : accessRole;
+  const effectiveTargetRole = role;
+  const effectiveTargetAccessRole = accessRole;
   const isTargetSystemAdministrator =
     isSuperiorTarget ||
     isSystemAdministrator({
@@ -694,14 +665,15 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Personal Email (Optional)
+                  Personal Email <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="email"
+                  required
                   value={personalEmail}
                   onChange={(e) => handlePersonalEmailChange(e.target.value)}
                   onBlur={() => {
-                    if (!isEditing && !isCompanyEmailManuallyEdited && personalEmail.trim()) {
+                    if (personalEmail.trim() && (!companyEmail.trim() || (!isEditing && !isCompanyEmailManuallyEdited))) {
                       setCompanyEmail(personalEmail.trim());
                     }
                   }}
@@ -709,7 +681,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                   className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none"
                 />
                 <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
-                  Prefills automatically as Company Work Email
+                  Compulsory. Auto-fills Work Email if left blank
                 </p>
               </div>
 
@@ -766,17 +738,17 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Company Work Email <span className="text-rose-500">*</span>
+                  Company Work Email (Optional)
                 </label>
                 <input
                   type="email"
-                  required
                   value={companyEmail}
                   onChange={(e) => {
-                    setIsCompanyEmailManuallyEdited(true);
-                    setCompanyEmail(e.target.value);
+                    const nextVal = e.target.value;
+                    setIsCompanyEmailManuallyEdited(nextVal.trim().length > 0);
+                    setCompanyEmail(nextVal);
                   }}
-                  placeholder="Enter company email"
+                  placeholder="Auto-filled from personal email if blank"
                   className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none"
                 />
               </div>
@@ -838,53 +810,12 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Designation / Role <span className="text-rose-500">*</span>
                 </label>
-                <select
-                  value={isOtherRole ? '__OTHER__' : role}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    if (val === '__OTHER__') {
-                      setIsOtherRole(true);
-                    } else {
-                      setIsOtherRole(false);
-                      setRole(val);
-                    }
-                  }}
-                  className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none"
-                >
-                  {roleOptions.map((r) => (
-                    <option key={r} value={r}>
-                      {r}
-                    </option>
-                  ))}
-                  <option value="__OTHER__">+ Other (Enter manually)...</option>
-                </select>
-
-                {isOtherRole && (
-                  <div className="mt-2 animate-in fade-in duration-150">
-                    <input
-                      type="text"
-                      required
-                      value={customRole}
-                      onChange={(e) => setCustomRole(e.target.value)}
-                      placeholder="Enter custom designation / role name..."
-                      className="w-full text-xs rounded-xl border border-purple-300 dark:border-purple-600 bg-purple-50/20 dark:bg-slate-800/80 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none font-medium"
-                      autoFocus
-                    />
-                    <div className="flex items-center justify-between mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                      <span>Saved for future selection</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsOtherRole(false);
-                          setCustomRole('');
-                        }}
-                        className="text-purple-600 dark:text-purple-400 hover:underline cursor-pointer"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                )}
+                <RoleSearchSelect
+                  value={role}
+                  onChange={(val) => setRole(val)}
+                  required
+                  placeholder="Search designation / role..."
+                />
               </div>
 
               <div>
@@ -1176,114 +1107,23 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                   <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                     Assigned CRM Access Role <span className="text-rose-500">*</span>
                   </label>
-                  <select
-                    value={isOtherAccessRole ? '__OTHER__' : accessRole}
+                  <RoleSearchSelect
+                    value={isSuperiorTarget ? 'Super Admin' : accessRole}
                     disabled={isSuperiorTarget}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      if (val === '__OTHER__') {
-                        setIsOtherAccessRole(true);
-                      } else {
-                        setIsOtherAccessRole(false);
-                        const newRole = val as CrmAccessRole;
-                        setAccessRole(newRole);
-                        // Only auto-apply default modules for new employees.
-                        // When editing, keep existing custom selections — user can
-                        // click "Role Default" to reset to the new role's defaults.
-                        if (!isEditing) {
-                          setAllowedModules(getDefaultModulesForRole(newRole));
-                        }
+                    required
+                    excludeRoleNames={excludedAccessRoleNames}
+                    placeholder="Search CRM access role..."
+                    onChange={(val) => {
+                      const newRole = val as CrmAccessRole;
+                      setAccessRole(newRole);
+                      // Only auto-apply default modules for new employees.
+                      // When editing, keep existing custom selections — user can
+                      // click "Role Default" to reset to the new role's defaults.
+                      if (!isEditing) {
+                        setAllowedModules(getDefaultModulesForRole(newRole));
                       }
                     }}
-                    className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none disabled:opacity-60 disabled:cursor-not-allowed"
-                  >
-                    {isSuperiorTarget ? (
-                      <option value="Super Admin">Super Admin (Primary Superior Role)</option>
-                    ) : (
-                      <>
-                        <optgroup label="Management & Administration">
-                          {(isSuperiorCaller || isSysAdminCaller) && (
-                            <option value="System Administrator">System Administrator (Employee List, Audit Logs &amp; Settings)</option>
-                          )}
-                          {isSuperiorCaller && (
-                            <option value="Super Admin">Super Admin</option>
-                          )}
-                          <option value="Admin">Admin (Management Access)</option>
-                          <option value="Manager">Manager (General / Operations)</option>
-                          <option value="Sales Manager">Sales Manager</option>
-                          <option value="Project Manager">Project Manager / Delivery Lead</option>
-                        </optgroup>
-                        <optgroup label="Software Engineering & Cloud">
-                          <option value="Software Developer">Software Developer (Full Stack / Frontend / Backend)</option>
-                          <option value="DevOps / AWS Cloud Engineer">DevOps / AWS Cloud Engineer</option>
-                          <option value="Tech Lead / Solutions Architect">Tech Lead / Solutions Architect</option>
-                          <option value="QA / Test Automation Engineer">QA / Test Automation Engineer</option>
-                          <option value="UI/UX Designer">UI/UX Designer</option>
-                          <option value="Technical Intern">Technical Intern (Developer / QA / DevOps)</option>
-                        </optgroup>
-                        <optgroup label="Sales & Business Analysis">
-                          <option value="Sales Executive">Sales Executive</option>
-                          <option value="Business Analyst">Business Analyst</option>
-                          <option value="Employee">Employee (Standard Access)</option>
-                        </optgroup>
-                        {customAccessRoles.filter(
-                          (cr) =>
-                            ![
-                              'System Administrator', 'Super Admin', 'Admin', 'Manager', 'Sales Manager', 'Project Manager',
-                              'Software Developer', 'DevOps / AWS Cloud Engineer', 'Tech Lead / Solutions Architect',
-                              'QA / Test Automation Engineer', 'UI/UX Designer', 'Technical Intern',
-                              'Sales Executive', 'Business Analyst', 'Employee'
-                            ].includes(cr)
-                        ).length > 0 && (
-                            <optgroup label="Custom Access Roles">
-                              {customAccessRoles
-                                .filter(
-                                  (cr) =>
-                                    ![
-                                      'System Administrator', 'Super Admin', 'Admin', 'Manager', 'Sales Manager', 'Project Manager',
-                                      'Software Developer', 'DevOps / AWS Cloud Engineer', 'Tech Lead / Solutions Architect',
-                                      'QA / Test Automation Engineer', 'UI/UX Designer', 'Technical Intern',
-                                      'Sales Executive', 'Business Analyst', 'Employee'
-                                    ].includes(cr)
-                                )
-                                .map((cr) => (
-                                  <option key={cr} value={cr}>
-                                    {cr}
-                                  </option>
-                                ))}
-                            </optgroup>
-                          )}
-                        <option value="__OTHER__">+ Other (Enter manually)...</option>
-                      </>
-                    )}
-                  </select>
-
-                  {isOtherAccessRole && !isSuperiorTarget && (
-                    <div className="mt-2 animate-in fade-in duration-150">
-                      <input
-                        type="text"
-                        required
-                        value={customAccessRole}
-                        onChange={(e) => setCustomAccessRole(e.target.value)}
-                        placeholder="Enter custom CRM access role..."
-                        className="w-full text-xs rounded-xl border border-purple-300 dark:border-purple-600 bg-purple-50/20 dark:bg-slate-800/80 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none font-medium"
-                        autoFocus
-                      />
-                      <div className="flex items-center justify-between mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                        <span>Saved for future selection</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsOtherAccessRole(false);
-                            setCustomAccessRole('');
-                          }}
-                          className="text-purple-600 dark:text-purple-400 hover:underline cursor-pointer"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    </div>
-                  )}
+                  />
                 </div>
 
                 <div>
@@ -1321,6 +1161,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                   <div className="relative">
                     <input
                       type={showPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder={isEditing ? 'Leave blank to retain existing password, or enter new password' : 'Enter initial password or click Generate Random...'}
@@ -1359,7 +1200,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                         onClick={() =>
                           setAllowedModules(
                             SIDEBAR_MODULE_OPTIONS.filter(
-                              (m) => m.id !== 'project-budget' && ((m.id !== 'settings' && m.id !== 'colleges') || isTargetSystemAdministrator)
+                              (m) => m.id !== 'project-budget' && (m.id !== 'settings' || isTargetSystemAdministrator)
                             ).map((m) => m.id)
                           )
                         }
@@ -1392,8 +1233,11 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
                     {SIDEBAR_MODULE_OPTIONS.map((mod) => {
-                      const isLockedSystemAdminOnly = (mod.id === 'settings' || mod.id === 'colleges') && !isTargetSystemAdministrator;
-                      const isChecked = !isLockedSystemAdminOnly && allowedModules.includes(mod.id);
+                      const isLockedSystemAdminOnly = mod.id === 'settings' && !isTargetSystemAdministrator;
+                      const isChecked =
+                        !isLockedSystemAdminOnly &&
+                        (allowedModules.includes(mod.id) ||
+                          (isTargetSystemAdministrator && (mod.id === 'settings' || mod.id === 'colleges' || mod.id === 'certificates' || mod.id === 'project-budget')));
                       return (
                         <div
                           key={mod.id}
@@ -1506,7 +1350,8 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                   value={monthlyRevenue}
                   onChange={(e) => setMonthlyRevenue(Number(e.target.value))}
                   placeholder="0.00"
-                  step="500"
+                  min="0"
+                  step="any"
                   className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 outline-none font-mono"
                 />
               </div>

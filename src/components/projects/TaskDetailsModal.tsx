@@ -35,7 +35,7 @@ import { updateTaskStatus, reassignTask, addTaskComment, uploadTaskAttachment, d
 import { submitDailyTaskUpdate, getUpdateTypeMeta } from '../../services/dailyTaskUpdateService';
 import { DailyTaskUpdateModal } from './DailyTaskUpdateModal';
 import { useAuth } from '../../context/AuthContext';
-import { canModifyTask } from '../../utils/securityUtils';
+import { canModifyTask, canViewProjectBudget } from '../../utils/securityUtils';
 
 interface TaskDetailsModalProps {
   isOpen: boolean;
@@ -62,6 +62,7 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
   const [task, setTask] = React.useState<ProjectTaskRecord | null>(initialTask || null);
   const isReadOnlyModal = Boolean(readOnly);
   const canModify = !isReadOnlyModal && canModifyTask(authUser, task);
+  const canSeeBudget = !isReadOnlyModal && canViewProjectBudget(authUser);
   const [isLoading, setIsLoading] = React.useState<boolean>(false);
   const [isFetchingDetails, setIsFetchingDetails] = React.useState<boolean>(false);
   const [detailsError, setDetailsError] = React.useState<string | null>(null);
@@ -251,6 +252,30 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
     }
   };
 
+  const sortedComments = React.useMemo(() => {
+    const list = Array.isArray(task?.comments) ? [...task.comments] : [];
+    return list.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+  }, [task?.comments]);
+
+  const sortedDailyUpdates = React.useMemo(() => {
+    const list = Array.isArray(task?.dailyUpdates) ? [...task.dailyUpdates] : [];
+    return list.sort((a, b) => {
+      const dCmp = String(b.updateDate || '').localeCompare(String(a.updateDate || ''));
+      if (dCmp !== 0) return dCmp;
+      return new Date(b.updatedAt || b.createdAt || 0).getTime() - new Date(a.updatedAt || a.createdAt || 0).getTime();
+    });
+  }, [task?.dailyUpdates]);
+
+  const sortedHistory = React.useMemo(() => {
+    const list = Array.isArray(task?.activityHistory) ? [...task.activityHistory] : [];
+    return list.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+  }, [task?.activityHistory]);
+
+  const sortedAttachments = React.useMemo(() => {
+    const list = Array.isArray(task?.attachments) ? [...task.attachments] : [];
+    return list.sort((a, b) => new Date(b.uploadedAt || 0).getTime() - new Date(a.uploadedAt || 0).getTime());
+  }, [task?.attachments]);
+
   if (!isOpen) return null;
 
   if (!task) {
@@ -291,30 +316,6 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
         return <span>{s}</span>;
     }
   };
-
-  const sortedComments = React.useMemo(() => {
-    const list = Array.isArray(task?.comments) ? [...task.comments] : [];
-    return list.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
-  }, [task?.comments]);
-
-  const sortedDailyUpdates = React.useMemo(() => {
-    const list = Array.isArray(task?.dailyUpdates) ? [...task.dailyUpdates] : [];
-    return list.sort((a, b) => {
-      const dCmp = String(b.updateDate || '').localeCompare(String(a.updateDate || ''));
-      if (dCmp !== 0) return dCmp;
-      return new Date(b.updatedAt || b.createdAt || 0).getTime() - new Date(a.updatedAt || a.createdAt || 0).getTime();
-    });
-  }, [task?.dailyUpdates]);
-
-  const sortedHistory = React.useMemo(() => {
-    const list = Array.isArray(task?.activityHistory) ? [...task.activityHistory] : [];
-    return list.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
-  }, [task?.activityHistory]);
-
-  const sortedAttachments = React.useMemo(() => {
-    const list = Array.isArray(task?.attachments) ? [...task.attachments] : [];
-    return list.sort((a, b) => new Date(b.uploadedAt || 0).getTime() - new Date(a.uploadedAt || 0).getTime());
-  }, [task?.attachments]);
 
   return (
     <div
@@ -995,7 +996,7 @@ export const TaskDetailsModal: React.FC<TaskDetailsModalProps> = ({
                       ? '⚡ Billable Change Request (CR)'
                       : '🐞 Warranty Hotfix (Included SLA)'}
                   </span>
-                  {task.billingType === 'BILLABLE_CR' && (task.crBudget ?? 0) > 0 && (
+                  {canSeeBudget && task.billingType === 'BILLABLE_CR' && (task.crBudget ?? 0) > 0 && (
                     <span className="text-[11px] font-mono font-bold text-emerald-600 dark:text-emerald-400">
                       Approved CR Budget: ₹{(task.crBudget || 0).toLocaleString('en-IN')}
                     </span>

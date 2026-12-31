@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import { X, Filter, RotateCcw, Building2, Briefcase, UserCheck, ShieldCheck, Clock, ShieldAlert, Users } from 'lucide-react';
 import { EmployeeFiltersState, EmployeeFilterOptions } from '../../types/employees';
-import { getAllDepartments, getAllRoles } from '../../utils/customEmployeeFields';
+import { getAllDepartments } from '../../utils/customEmployeeFields';
+import { RoleSearchSelect } from '../common/RoleSearchSelect';
 
 interface EmployeeFiltersProps {
   filters: EmployeeFiltersState;
@@ -23,28 +24,8 @@ export const EmployeeFilters: React.FC<EmployeeFiltersProps> = ({
     return getAllDepartments(filterOptions?.departments || [filters.department]);
   }, [filterOptions?.departments, filters.department]);
 
-  const roleOptions = useMemo(() => {
-    return getAllRoles(filterOptions?.roles || [filters.role]);
-  }, [filterOptions?.roles, filters.role]);
-
   const accessRoleOptions = useMemo(() => {
-    const list = filterOptions?.accessRoles || [
-      'Super Admin',
-      'Admin',
-      'Manager',
-      'Sales Manager',
-      'Project Manager',
-      'Tech Lead / Solutions Architect',
-      'Software Developer',
-      'DevOps / AWS Cloud Engineer',
-      'QA / Test Automation Engineer',
-      'UI/UX Designer',
-      'Technical Intern',
-      'Business Analyst',
-      'Sales Executive',
-      'Employee',
-    ];
-    return Array.from(new Set(list));
+    return Array.from(new Set(filterOptions?.accessRoles || []));
   }, [filterOptions?.accessRoles]);
 
   const workStatusOptions = useMemo(() => {
@@ -162,44 +143,40 @@ export const EmployeeFilters: React.FC<EmployeeFiltersProps> = ({
           </select>
         </div>
 
-        {/* 2. Designation / Role Filter */}
+        {/* 2. Designation / Role Filter (Dynamic Typeahead from Role Master DB) */}
         <div>
           <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1 flex items-center gap-1">
             <Briefcase className="w-3 h-3 text-[#5B4DB7] dark:text-purple-400" />
             <span>Designation / Role</span>
           </label>
-          <select
+          <RoleSearchSelect
             value={filters.role}
-            onChange={(e) => onChange({ ...filters, role: e.target.value })}
-            className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 px-2.5 py-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]/40 cursor-pointer transition-colors"
-          >
-            <option value="">All Roles & Designations</option>
-            {roleOptions.map((role) => (
-              <option key={role} value={role}>
-                {role}
-              </option>
-            ))}
-          </select>
+            onChange={(roleName) => onChange({ ...filters, role: roleName })}
+            allowAll={true}
+            allLabel="All Roles & Designations"
+            includeInactive={true}
+            allowClear={true}
+            extraFallbackNames={filterOptions?.roles || []}
+            placeholder="All Roles & Designations"
+          />
         </div>
 
-        {/* 3. System Access Role Filter */}
+        {/* 3. System Access Role Filter (Dynamic Typeahead from Role Master DB) */}
         <div>
           <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1 flex items-center gap-1">
             <ShieldCheck className="w-3 h-3 text-[#5B4DB7] dark:text-purple-400" />
             <span>System Access Role</span>
           </label>
-          <select
+          <RoleSearchSelect
             value={filters.accessRole || ''}
-            onChange={(e) => onChange({ ...filters, accessRole: e.target.value })}
-            className="w-full text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 px-2.5 py-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#5B4DB7]/40 cursor-pointer transition-colors"
-          >
-            <option value="">All Access Roles</option>
-            {accessRoleOptions.map((aRole) => (
-              <option key={aRole} value={aRole}>
-                {aRole}
-              </option>
-            ))}
-          </select>
+            onChange={(roleName) => onChange({ ...filters, accessRole: roleName })}
+            allowAll={true}
+            allLabel="All Access Roles"
+            includeInactive={true}
+            allowClear={true}
+            extraFallbackNames={accessRoleOptions}
+            placeholder="All Access Roles"
+          />
         </div>
 
         {/* 4. Staff Account Status Filter */}

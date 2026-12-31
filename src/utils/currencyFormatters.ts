@@ -1,13 +1,26 @@
+const roundCurrency = (amount: number): number =>
+  Math.round(((Number(amount) || 0) + Number.EPSILON) * 100) / 100;
+
+const formatIndianAmountString = (amount: number): string => {
+  const numericAmount = isNaN(amount) || amount === null || amount === undefined ? 0 : amount;
+  const rounded = roundCurrency(numericAmount);
+  const hasFraction = Math.abs(rounded - Math.trunc(rounded)) > 1e-6;
+  return rounded.toLocaleString(
+    'en-IN',
+    hasFraction ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 }
+  );
+};
+
 /**
  * Formats an amount into Indian Rupee currency string representation (en-IN).
- * Supports prefix customisation (e.g. '₹' for HTML/browser or 'INR' for jsPDF standard fonts).
+ * Preserves up to 2 decimal places (paise) when non-integer, and supports custom prefixes
+ * (e.g. '₹' for HTML/browser or 'INR' for jsPDF standard fonts).
  */
 export function formatCurrencyINR(
   amount: number,
   options?: { showSymbol?: boolean; prefix?: string }
 ): string {
-  const numericAmount = isNaN(amount) || amount === null || amount === undefined ? 0 : amount;
-  const formatted = Math.round(numericAmount).toLocaleString('en-IN');
+  const formatted = formatIndianAmountString(amount);
 
   if (options?.prefix !== undefined) {
     return options.prefix ? `${options.prefix} ${formatted}` : formatted;
@@ -19,8 +32,7 @@ export function formatCurrencyINR(
 }
 
 export function formatNumberINR(amount: number): string {
-  const numericAmount = isNaN(amount) || amount === null || amount === undefined ? 0 : amount;
-  return Math.round(numericAmount).toLocaleString('en-IN');
+  return formatIndianAmountString(amount);
 }
 
 export const formatLakhsINR = (amount: number): string => {

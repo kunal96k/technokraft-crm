@@ -109,6 +109,7 @@ export const ProposalsPage: React.FC = () => {
     try {
       const updated = await updateProposalStatus(proposalId, newStatus);
       setProposals((prev) => prev.map((p) => (p.id === proposalId ? updated : p)));
+      setSelectedProposal((prev) => (prev && prev.id === proposalId ? updated : prev));
       showToast(`Proposal status updated to ${newStatus}`);
       window.dispatchEvent(new Event('crm-proposals-updated'));
       window.dispatchEvent(new Event('crm-opportunities-updated'));
@@ -423,14 +424,25 @@ export const ProposalsPage: React.FC = () => {
 
                     {/* Amount */}
                     <td className="p-3.5">
-                      <div className="font-black text-slate-900 dark:text-white font-mono text-sm">
-                        {formatCurrencyINR(prop.amount)}
-                      </div>
-                      <div className="text-[10px] text-slate-400">
-                        {prop.commercialDetails?.milestones?.length
-                          ? `${prop.commercialDetails.milestones.length} Milestones`
-                          : 'Fixed Scope'}
-                      </div>
+                      {(() => {
+                        const hostingSub = prop.hostingSection?.enabled ? (prop.hostingSection.subtotal || 0) : 0;
+                        const servicesSub = prop.servicesSection?.enabled ? (prop.servicesSection.subtotal || 0) : 0;
+                        const grandTotal = (prop.amount || 0) + hostingSub + servicesSub;
+                        const hasExtras = hostingSub > 0 || servicesSub > 0;
+                        return (
+                          <>
+                            <div className="font-black text-slate-900 dark:text-white font-mono text-sm">
+                              {formatCurrencyINR(prop.amount)}
+                            </div>
+                            <div className="text-[10px] text-slate-400">
+                              {prop.commercialDetails?.milestones?.length
+                                ? `${prop.commercialDetails.milestones.length} Milestones`
+                                : 'Fixed Scope'}
+                              {hasExtras && ` • Grand: ${formatCurrencyINR(grandTotal)}`}
+                            </div>
+                          </>
+                        );
+                      })()}
                     </td>
 
                     {/* Dates */}
@@ -551,10 +563,8 @@ export const ProposalsPage: React.FC = () => {
         isOpen={!!selectedProposal}
         proposal={selectedProposal}
         onClose={() => setSelectedProposal(null)}
-        onStatusChange={(status) => {
-          if (selectedProposal) {
-            handleStatusChange(selectedProposal.id, status);
-          }
+        onStatusChange={(id, status) => {
+          handleStatusChange(id, status);
         }}
         onEdit={(prop) => {
           setSelectedProposal(null);

@@ -21,6 +21,7 @@ import { PermissionMatrix } from '../../components/settings/roles/PermissionMatr
 import { RoleFormModal } from '../../components/settings/roles/RoleFormModal';
 import { ConfirmationDialog } from '../../components/settings/ConfirmationDialog';
 import { AuditLogPreview } from '../../components/settings/AuditLogPreview';
+import { RoleSearchSelect } from '../../components/common/RoleSearchSelect';
 
 import {
   CrmUser,
@@ -467,19 +468,16 @@ export const UsersRolesPage: React.FC = () => {
               </div>
 
               {/* Role filter */}
-              <div className="w-full md:w-44">
-                <select
-                  value={selectedRoleFilter}
-                  onChange={(e) => setSelectedRoleFilter(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
-                >
-                  <option value="All">All Roles</option>
-                  <option value="Admin">Admin</option>
-                  <option value="Sales Manager">Sales Manager</option>
-                  <option value="Sales Executive">Sales Executive</option>
-                  <option value="Business Analyst">Business Analyst</option>
-                  <option value="Manager">Manager</option>
-                </select>
+              <div className="w-full md:w-52">
+                <RoleSearchSelect
+                  value={selectedRoleFilter === 'All' ? '' : selectedRoleFilter}
+                  onChange={(val) => setSelectedRoleFilter(val || 'All')}
+                  allowAll={true}
+                  allLabel="All Roles"
+                  includeInactive={true}
+                  allowClear={true}
+                  placeholder="Filter by role..."
+                />
               </div>
 
               {/* Department filter */}

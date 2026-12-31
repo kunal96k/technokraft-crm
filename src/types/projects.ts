@@ -175,6 +175,8 @@ export interface LogoutTaskCheckResponse {
   isHalfDayAttendance: boolean;
   isOnLeaveAttendance: boolean;
   reasonMessage: string;
+  activeSessionCount?: number;
+  hasOtherActiveSessions?: boolean;
   pendingTasks: ProjectTaskRecord[];
   updatedTodayTasks: ProjectTaskRecord[];
 }

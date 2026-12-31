@@ -23,6 +23,8 @@ import { LeadSearchSelect } from '../common/LeadSearchSelect';
 import { createTask } from '../../services/taskService';
 import { fetchProjects } from '../../services/projectService';
 import { Lead } from '../../types/leads';
+import { useAuth } from '../../context/AuthContext';
+import { canViewProjectBudget } from '../../utils/securityUtils';
 
 interface CreateTaskModalProps {
   isOpen: boolean;
@@ -45,6 +47,8 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
   onSubmit,
   onTaskCreated,
 }) => {
+  const { user: authUser } = useAuth();
+  const canSeeBudget = canViewProjectBudget(authUser);
   const initialProjectId = propProjectId || defaultProjectId;
 
   const [selectedProjectId, setSelectedProjectId] = useState<number | undefined>(initialProjectId);
@@ -168,7 +172,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
         defectNotes: defectNotes.trim() || undefined,
         isPostDelivery: isDeliveredProject,
         billingType: !targetProjId ? 'INTERNAL' : (isDeliveredProject ? billingType : 'STANDARD'),
-        crBudget: (isDeliveredProject && billingType === 'BILLABLE_CR' && crBudget) ? parseFloat(crBudget) : 0,
+        crBudget: (canSeeBudget && isDeliveredProject && billingType === 'BILLABLE_CR' && crBudget) ? parseFloat(crBudget) : 0,
       };
 
       if (onSubmit) {
@@ -301,7 +305,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                   <div className="text-[10px] opacity-75">New Scope / Billable</div>
                 </button>
               </div>
-              {billingType === 'BILLABLE_CR' && (
+              {canSeeBudget && billingType === 'BILLABLE_CR' && (
                 <div className="pt-1.5 flex items-center gap-2">
                   <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
                     CR Budget (₹):
@@ -309,8 +313,8 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                   <input
                     type="number"
                     min="0"
-                    step="500"
-                    placeholder="e.g. 15000"
+                    step="any"
+                    placeholder="e.g. 1499.50"
                     value={crBudget}
                     onChange={(e) => setCrBudget(e.target.value)}
                     className="w-full px-2.5 py-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-xs"

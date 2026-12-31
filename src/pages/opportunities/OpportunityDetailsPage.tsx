@@ -56,6 +56,7 @@ import {
   fetchProposalsByOpportunity,
   createProposal,
   updateProposal,
+  updateProposalStatus,
   deleteProposal as deleteProposalApi,
 } from '../../services/proposalService';
 import { generateProposalPDF, printProposalDocument } from '../../utils/proposalPdfGenerator';
@@ -1047,9 +1048,27 @@ export const OpportunityDetailsPage: React.FC = () => {
         isOpen={!!selectedProposal}
         proposal={selectedProposal}
         onClose={() => setSelectedProposal(null)}
+        onStatusChange={async (pid, status) => {
+          try {
+            const updated = await updateProposalStatus(pid, status);
+            setProposals((prev) => prev.map((p) => (p.id === pid ? updated : p)));
+            setSelectedProposal((prev) => (prev && prev.id === pid ? updated : prev));
+            window.dispatchEvent(new Event('crm-proposals-updated'));
+            window.dispatchEvent(new Event('crm-opportunities-updated'));
+            window.dispatchEvent(new Event('crm-leads-updated'));
+            window.dispatchEvent(new Event('crm-stage-synced'));
+          } catch (err) {
+            console.error(err);
+            showToast('Failed to update proposal status.');
+          }
+        }}
         onEdit={(prop) => {
           setSelectedProposal(null);
           setEditingProposal(prop);
+        }}
+        onDelete={(pid) => {
+          const target = proposals.find((p) => p.id === pid);
+          if (target) setDeleteProposalTarget(target);
         }}
         onNotice={showToast}
       />
@@ -1064,6 +1083,7 @@ export const OpportunityDetailsPage: React.FC = () => {
           setProposals((prev) =>
             prev.map((p) => (p.id === pid ? { ...p, status: 'Sent' } : p))
           );
+          window.dispatchEvent(new Event('crm-proposals-updated'));
         }}
       />
 

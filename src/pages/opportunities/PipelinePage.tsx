@@ -188,23 +188,29 @@ export const PipelinePage: React.FC = () => {
             timelineDescription:
               targetOpp.requirement?.timeline || '12 Weeks delivery schedule.',
             commercialDetails: {
-              milestones: [
-                {
-                  title: 'Project Kickoff & Architecture Sign-off',
-                  percentage: 30,
-                  amount: Math.round(numAmount * 0.3),
-                },
-                {
-                  title: 'Alpha Milestone & Core Modules Build',
-                  percentage: 40,
-                  amount: Math.round(numAmount * 0.4),
-                },
-                {
-                  title: 'Production UAT, Cutover & Handover',
-                  percentage: 30,
-                  amount: Math.round(numAmount * 0.3),
-                },
-              ],
+              milestones: (() => {
+                const round2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
+                const m1 = round2(numAmount * 0.3);
+                const m2 = round2(numAmount * 0.4);
+                const m3 = round2(numAmount - m1 - m2);
+                return [
+                  {
+                    title: 'Project Kickoff & Architecture Sign-off',
+                    percentage: 30,
+                    amount: m1,
+                  },
+                  {
+                    title: 'Alpha Milestone & Core Modules Build',
+                    percentage: 40,
+                    amount: m2,
+                  },
+                  {
+                    title: 'Production UAT, Cutover & Handover',
+                    percentage: 30,
+                    amount: m3,
+                  },
+                ];
+              })(),
               paymentTerms: 'Milestone sign-off & acceptance.',
               taxes: 'Fixed Scope Commercial Basis',
             },

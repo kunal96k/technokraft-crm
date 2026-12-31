@@ -70,13 +70,17 @@ export const LoginPage: React.FC = () => {
     }
   }, [isAuthenticated, user, showForceResetModal, navigate, redirectDestination]);
 
-  // Notify user if session ended (Employee EOD 11:59 PM IST auto-logout vs College Portal session end)
+  // Notify user if session ended (Employee EOD 11:59 PM IST auto-logout vs remote/max-5 revoke vs College Portal session end)
   useEffect(() => {
     const reason = sessionStorage.getItem('tk_crm_logout_reason');
     if (reason === 'eod_auto_logout') {
       sessionStorage.removeItem('tk_crm_logout_reason');
       setErrorMessage('Your session was safely closed because the working day completed (11:59 PM Indian Standard Time). Please sign in again.');
       toast.info('Session auto-logged out at the end of the day (Asia/Kolkata).', 'Daily Auto-Logout');
+    } else if (reason === 'session_revoked') {
+      sessionStorage.removeItem('tk_crm_logout_reason');
+      setErrorMessage('This device session was signed out (either remotely, after a password/security change, or due to reaching the 5-device limit). Please sign in again.');
+      toast.info('This device session was signed out.', 'Device Session Ended');
     } else if (reason === 'college_session_closed') {
       sessionStorage.removeItem('tk_crm_logout_reason');
       setLoginType('COLLEGE');

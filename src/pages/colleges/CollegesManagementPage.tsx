@@ -620,7 +620,7 @@ export const CollegesManagementPage: React.FC = () => {
             </h1>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-[#5B4DB7] dark:bg-purple-950 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
               <ShieldCheck className="w-3 h-3" />
-              System Admin Control
+              Partner Portal Control
             </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
@@ -3561,6 +3561,7 @@ const CollegeUserModal: React.FC<{
                 <div className="relative">
                   <input
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
                     required={!isEditing}
                     value={password}
                     onChange={(e) => {

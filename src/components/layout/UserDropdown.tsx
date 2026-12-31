@@ -47,7 +47,9 @@ export const UserDropdown: React.FC<UserDropdownProps> = ({ user, onRoleChange }
   const [isOpen, setIsOpen] = useState(false);
   const [showRoleSelector, setShowRoleSelector] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [profileInitialTab, setProfileInitialTab] = useState<'profile' | 'sessions'>('profile');
   const [isCollegeAccountModalOpen, setIsCollegeAccountModalOpen] = useState(false);
+  const [collegeInitialTab, setCollegeInitialTab] = useState<'account' | 'sessions'>('account');
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [imageError, setImageError] = useState(false);
@@ -279,6 +281,7 @@ export const UserDropdown: React.FC<UserDropdownProps> = ({ user, onRoleChange }
                     type="button"
                     onClick={() => {
                       setIsOpen(false);
+                      setProfileInitialTab('profile');
                       setIsProfileModalOpen(true);
                     }}
                     className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-[#5B4DB7] dark:hover:text-purple-300 transition-colors text-left cursor-pointer"
@@ -291,6 +294,7 @@ export const UserDropdown: React.FC<UserDropdownProps> = ({ user, onRoleChange }
                     type="button"
                     onClick={() => {
                       setIsOpen(false);
+                      setCollegeInitialTab('account');
                       setIsCollegeAccountModalOpen(true);
                     }}
                     className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-[#5B4DB7] dark:hover:text-purple-300 transition-colors text-left cursor-pointer"
@@ -299,6 +303,25 @@ export const UserDropdown: React.FC<UserDropdownProps> = ({ user, onRoleChange }
                     <span>Authority Account Info</span>
                   </button>
                 )}
+
+                {/* Active Sessions & Devices (both Employee & College Authority portals) */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsOpen(false);
+                    if (isCollegePortal) {
+                      setCollegeInitialTab('sessions');
+                      setIsCollegeAccountModalOpen(true);
+                    } else {
+                      setProfileInitialTab('sessions');
+                      setIsProfileModalOpen(true);
+                    }
+                  }}
+                  className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-[#5B4DB7] dark:hover:text-purple-300 transition-colors text-left cursor-pointer"
+                >
+                  <Laptop className="w-4 h-4 text-slate-400" />
+                  <span>Active Sessions</span>
+                </button>
 
                 {/* 2. Reset Password */}
                 <button
@@ -411,15 +434,17 @@ export const UserDropdown: React.FC<UserDropdownProps> = ({ user, onRoleChange }
         user={authUser}
       />
 
-      {/* User Profile Modal with Real Data & Photo Upload */}
+      {/* User Profile Modal with Real Data, Photo Upload & Active Sessions */}
       <UserProfileModal
         isOpen={isProfileModalOpen}
+        initialTab={profileInitialTab}
         onClose={() => setIsProfileModalOpen(false)}
       />
 
-      {/* College Authority Read-Only Account Overview */}
+      {/* College Authority Account Overview & Active Sessions */}
       <CollegeAccountModal
         isOpen={isCollegeAccountModalOpen}
+        initialTab={collegeInitialTab}
         onClose={() => setIsCollegeAccountModalOpen(false)}
         user={authUser}
         onOpenChangePassword={() => setIsPasswordModalOpen(true)}

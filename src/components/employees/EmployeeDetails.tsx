@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { Employee } from '../../types/employees';
 import { EmployeeStatusBadge, WorkStatusBadge } from './EmployeeStatusBadge';
+import { RoleLogoBadge } from '../common/RoleLogoBadge';
 import { buildSafeApiUrl } from '../../utils/urlUtils';
 import { useAuth } from '../../context/AuthContext';
 import { isSuperAdminRecord, isSuperiorSuperAdmin } from '../../utils/securityUtils';
@@ -104,8 +105,11 @@ export const EmployeeDetails: React.FC<EmployeeDetailsProps> = ({
                 <EmployeeStatusBadge status={employee.status} size="sm" />
                 <WorkStatusBadge status={employee.workStatus} size="sm" />
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {employee.role} • {employee.department} • Reports to {employee.reportingManager}
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                {employee.roleLogo && (
+                  <RoleLogoBadge roleName={employee.role} roleLogo={employee.roleLogo} size="xs" />
+                )}
+                <span>{employee.role} • {employee.department} • Reports to {employee.reportingManager}</span>
               </p>
             </div>
           </div>

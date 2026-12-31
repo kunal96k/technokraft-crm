@@ -1,7 +1,7 @@
 import React from 'react';
 import { Navigate, useLocation, Outlet } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { canAccessDailyTaskReports, canManagePayments, isSuperAdminOrSystemAdmin, isSystemAdministrator, isCollegePortalUser, getDefaultCollegeRoute } from '../../utils/securityUtils';
+import { canAccessDailyTaskReports, canManageCertificates, canManageColleges, canManagePayments, isSuperAdminOrSystemAdmin, isSystemAdministrator, isCollegePortalUser, getDefaultCollegeRoute } from '../../utils/securityUtils';
 import { Loader2, ShieldAlert, ArrowLeft } from 'lucide-react';
 
 interface ProtectedRouteProps {
@@ -11,6 +11,8 @@ interface ProtectedRouteProps {
   requireSystemAdministrator?: boolean;
   requireDailyReportsAccess?: boolean;
   requirePaymentsAccess?: boolean;
+  requireCollegesAccess?: boolean;
+  requireCertificatesAccess?: boolean;
   requireCollegePortal?: boolean;
   allowCollegePortalRoutes?: boolean;
   children?: React.ReactNode;
@@ -23,6 +25,8 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   requireSystemAdministrator = false,
   requireDailyReportsAccess = false,
   requirePaymentsAccess = false,
+  requireCollegesAccess = false,
+  requireCertificatesAccess = false,
   requireCollegePortal = false,
   allowCollegePortalRoutes = false,
   children,
@@ -92,6 +96,10 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     isAuthorized = canAccessDailyTaskReports(user);
   } else if (requirePaymentsAccess) {
     isAuthorized = canManagePayments(user);
+  } else if (requireCollegesAccess) {
+    isAuthorized = canManageColleges(user);
+  } else if (requireCertificatesAccess) {
+    isAuthorized = canManageCertificates(user);
   } else if (!isSuperAdminUser) {
     if (moduleKey && user.allowedModules !== undefined && user.allowedModules !== null && Array.isArray(user.allowedModules)) {
       isAuthorized = user.allowedModules.includes(moduleKey);
@@ -117,7 +125,11 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
                   ? 'Daily Task Updates & Team Reports is restricted exclusively to System Administrator, Super Admin, Manager, and Lead roles only.'
                   : requirePaymentsAccess
                     ? 'Payments & Receivables is restricted to Super Admin, System Administrator, Manager, Finance, or users granted Payments access.'
-                    : isCollegeAccount
+                    : requireCollegesAccess
+                      ? 'Colleges & Authorities requires System Administrator role or explicit Colleges & Authorities module access.'
+                      : requireCertificatesAccess
+                        ? 'Certificates Management requires System Administrator role or explicit Certificates Management module access.'
+                        : isCollegeAccount
                       ? 'This College Portal sidebar navigation link is not enabled for your account. Contact TechnoKraft Administrator if access is needed.'
                       : `Your role (${user.accessRole || user.role}) does not have authorization permissions to access this CRM module.`}
           </p>

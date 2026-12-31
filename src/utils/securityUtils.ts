@@ -285,16 +285,43 @@ export const canManagePayments = (
 };
 
 /**
- * Checks if user can view confidential Project Budget / Amount badges inside All Projects.
- * Default: NONE (unchecked) for all non-SuperAdmin employees.
- * Super Admin / System Administrator always has full access.
+ * Checks if user can view confidential Project Budget / Amount badges inside All Projects
+ * and project/CR task budgets.
+ * Default: NONE (unchecked) for all non-System-Administrator employees (including regular Super Admin).
+ * System Administrator / Superior Super Admin always has full access.
  */
 export const canViewProjectBudget = (
   entity?: (SecurityUserLike & { allowedModules?: string[] | null }) | null
 ): boolean => {
-  if (!entity) return false;
-  if (isSuperAdminOrSystemAdmin(entity)) return true;
+  if (!entity || isCollegePortalUser(entity)) return false;
+  if (isSystemAdministrator(entity)) return true;
   return Array.isArray(entity.allowedModules) && entity.allowedModules.includes('project-budget');
+};
+
+/**
+ * Checks if user can access Colleges & Authorities administration module.
+ * System Administrator always has access; any CRM user (Manager, HR, Admin, Super Admin, etc.)
+ * with the 'colleges' module checkbox enabled can view and manage colleges & authority users.
+ */
+export const canManageColleges = (
+  entity?: (SecurityUserLike & { allowedModules?: string[] | null }) | null
+): boolean => {
+  if (!entity || isCollegePortalUser(entity)) return false;
+  if (isSystemAdministrator(entity)) return true;
+  return Array.isArray(entity.allowedModules) && entity.allowedModules.includes('colleges');
+};
+
+/**
+ * Checks if user can access Certificates Management module.
+ * System Administrator always has access; any CRM user (HR, Manager, Admin, Super Admin, etc.)
+ * with the 'certificates' module checkbox enabled can issue, print, email & revoke certificates.
+ */
+export const canManageCertificates = (
+  entity?: (SecurityUserLike & { allowedModules?: string[] | null }) | null
+): boolean => {
+  if (!entity || isCollegePortalUser(entity)) return false;
+  if (isSystemAdministrator(entity)) return true;
+  return Array.isArray(entity.allowedModules) && entity.allowedModules.includes('certificates');
 };
 
 /**

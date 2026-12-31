@@ -34,6 +34,7 @@ import {
 } from './AddEmployeeModal';
 import { useAuth } from '../../context/AuthContext';
 import { shouldMaskForSecurity } from '../../utils/securityUtils';
+import { RoleLogoBadge } from '../common/RoleLogoBadge';
 
 interface EmployeeOverviewProps {
   employee: Employee;
@@ -508,9 +509,14 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
 
             <div>
               <span className="text-slate-400 text-[11px] block">Designation / Role</span>
-              <span className="font-medium text-slate-800 dark:text-slate-200">
-                {employee.role}
-              </span>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                {employee.roleLogo && (
+                  <RoleLogoBadge roleName={employee.role} roleLogo={employee.roleLogo} size="xs" />
+                )}
+                <span className="font-medium text-slate-800 dark:text-slate-200">
+                  {employee.role}
+                </span>
+              </div>
             </div>
 
             <div>

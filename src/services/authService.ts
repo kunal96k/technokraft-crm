@@ -8,6 +8,7 @@ import {
   VerifyOtpPayload,
   ResetPasswordPayload,
   UpdateProfilePayload,
+  ActiveSessionsResponse,
 } from '../types/auth';
 import { buildSafeApiUrl } from '../utils/urlUtils';
 
@@ -146,6 +147,17 @@ export async function getCurrentUser(token?: string): Promise<AuthUser | null> {
     });
 
     if (!res.ok) {
+      try {
+        const errData = await res.json().catch(() => null);
+        const code = String(errData?.code || '').toUpperCase();
+        if (code === 'SESSION_REVOKED') {
+          sessionStorage.setItem(LOGOUT_REASON_KEY, 'session_revoked');
+        } else if (code === 'EOD_AUTO_LOGOUT') {
+          sessionStorage.setItem(LOGOUT_REASON_KEY, 'eod_auto_logout');
+        } else if (code === 'COLLEGE_SESSION_CLOSED') {
+          sessionStorage.setItem(LOGOUT_REASON_KEY, 'college_session_closed');
+        }
+      } catch { }
       // Backend rejected or expired the session token -> clear stored credentials
       clearStoredAuth();
       return null;
@@ -357,4 +369,107 @@ export async function updateProfile(payload: UpdateProfilePayload): Promise<Auth
   const updatedUser: AuthUser = await res.json();
   setStoredAuth(token, updatedUser, true);
   return updatedUser;
+}
+
+/**
+ * List all active sessions (max 5 devices) for the authenticated user (Employee or College Authority).
+ */
+export async function fetchActiveSessions(): Promise<ActiveSessionsResponse> {
+  const token = getStoredToken();
+  if (!token) throw new Error('Not authenticated');
+
+  const res = await fetch(getAuthUrl('/sessions'), {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/json',
+    },
+    credentials: 'include',
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.message || `Failed to load active sessions (HTTP ${res.status})`);
+  }
+
+  return await res.json();
+}
+
+/**
+ * Remotely log out a specific active session belonging to the authenticated user.
+ */
+export async function revokeSessionById(
+  sessionId: number
+): Promise<{ success: boolean; revokedCurrent?: boolean; activeCount?: number; message?: string }> {
+  const token = getStoredToken();
+  if (!token) throw new Error('Not authenticated');
+
+  const res = await fetch(getAuthUrl(`/sessions/${sessionId}`), {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/json',
+    },
+    credentials: 'include',
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.message || `Failed to sign out device (HTTP ${res.status})`);
+  }
+
+  const data = await res.json();
+  if (data.revokedCurrent) {
+    clearStoredAuth();
+  }
+  return data;
+}
+
+/**
+ * Sign out all other devices while keeping the current session active.
+ */
+export async function revokeOtherSessions(): Promise<{ success: boolean; revokedCount: number; message: string }> {
+  const token = getStoredToken();
+  if (!token) throw new Error('Not authenticated');
+
+  const res = await fetch(getAuthUrl('/sessions/others'), {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/json',
+    },
+    credentials: 'include',
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.message || `Failed to sign out other devices (HTTP ${res.status})`);
+  }
+
+  return await res.json();
+}
+
+/**
+ * End work shift and sign out from ALL active devices at once.
+ */
+export async function logoutAllDevices(): Promise<void> {
+  const token = getStoredToken();
+  if (token) {
+    try {
+      await fetch(getAuthUrl('/sessions/logout-all'), {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json',
+        },
+        credentials: 'include',
+      });
+    } catch (error) {
+      console.warn('[AuthService] Logout all warning:', error);
+    }
+  }
+  try {
+    sessionStorage.removeItem(LOGOUT_REASON_KEY);
+  } catch { }
+  clearStoredAuth();
 }

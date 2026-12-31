@@ -229,6 +229,7 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
             <div className="relative">
               <input
                 type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Enter new secure password or click Generate Secure Password..."

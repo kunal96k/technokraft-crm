@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -12,15 +12,18 @@ import {
   LogIn,
   Layers,
   CheckCircle2,
+  Laptop,
 } from 'lucide-react';
 import { AuthUser } from '../../types/auth';
 import { COLLEGE_SIDEBAR_MODULE_OPTIONS } from '../../types/college';
+import { ActiveSessionsPanel } from './ActiveSessionsPanel';
 
 interface CollegeAccountModalProps {
   isOpen: boolean;
   onClose: () => void;
   user: AuthUser | null;
   onOpenChangePassword: () => void;
+  initialTab?: 'account' | 'sessions';
 }
 
 export const CollegeAccountModal: React.FC<CollegeAccountModalProps> = ({
@@ -28,9 +31,14 @@ export const CollegeAccountModal: React.FC<CollegeAccountModalProps> = ({
   onClose,
   user,
   onOpenChangePassword,
+  initialTab = 'account',
 }) => {
+  const [activeTab, setActiveTab] = useState<'account' | 'sessions'>(initialTab);
+  const [activeSessionsCount, setActiveSessionsCount] = useState<number | null>(null);
+
   useEffect(() => {
     if (!isOpen) return;
+    setActiveTab(initialTab);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
@@ -41,7 +49,7 @@ export const CollegeAccountModal: React.FC<CollegeAccountModalProps> = ({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKey);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, initialTab]);
 
   if (!isOpen || !user) return null;
 
@@ -90,8 +98,48 @@ export const CollegeAccountModal: React.FC<CollegeAccountModalProps> = ({
           </button>
         </div>
 
+        {/* Navigation Tabs */}
+        <div className="px-6 pt-2 bg-slate-50/80 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab('account')}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
+              activeTab === 'account'
+                ? 'border-[#5B4DB7] text-[#5B4DB7] dark:border-purple-400 dark:text-purple-300'
+                : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+            }`}
+          >
+            <UserIcon className="w-3.5 h-3.5" />
+            <span>Account &amp; Permissions</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('sessions')}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
+              activeTab === 'sessions'
+                ? 'border-[#5B4DB7] text-[#5B4DB7] dark:border-purple-400 dark:text-purple-300'
+                : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+            }`}
+          >
+            <Laptop className="w-3.5 h-3.5" />
+            <span>Active Sessions</span>
+            {activeSessionsCount !== null && (
+              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold bg-purple-100 text-[#5B4DB7] dark:bg-purple-950/60 dark:text-purple-300">
+                {activeSessionsCount}/5
+              </span>
+            )}
+          </button>
+        </div>
+
         {/* Body */}
-        <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto text-xs">
+        <div className="p-6 space-y-5 max-h-[70vh] overflow-y-auto text-xs">
+          {activeTab === 'sessions' ? (
+            <ActiveSessionsPanel
+              onSessionCountChange={setActiveSessionsCount}
+              onCurrentSessionSignedOut={onClose}
+            />
+          ) : (
+            <>
           <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 text-emerald-800 dark:text-emerald-300">
             <ShieldCheck className="w-4 h-4 shrink-0" />
             <span>
@@ -180,6 +228,8 @@ export const CollegeAccountModal: React.FC<CollegeAccountModalProps> = ({
               })}
             </div>
           </div>
+            </>
+          )}
         </div>
 
         {/* Footer */}

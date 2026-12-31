@@ -13,8 +13,11 @@ import { ResetPasswordModal } from '../../components/employees/ResetPasswordModa
 import { ConfirmationModal } from '../../components/common/ConfirmationModal';
 import { SendWarningNoticeModal } from '../../components/employees/SendWarningNoticeModal';
 import { TerminateEmployeeModal } from '../../components/employees/TerminateEmployeeModal';
+import { RoleMasterTab } from '../../components/employees/RoleMasterTab';
+import { fetchRoleSummary } from '../../services/roleMasterService';
 import {
   Users,
+  Award,
   CheckCircle2,
   RefreshCw,
   Loader2,
@@ -45,7 +48,11 @@ const INITIAL_FILTERS: EmployeeFiltersState = {
 
 export const EmployeeListPage: React.FC = () => {
   const { user: authUser, updateUser } = useAuth();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [activeSection, setActiveSection] = useState<'directory' | 'role-master'>(() =>
+    searchParams.get('tab') === 'roles' ? 'role-master' : 'directory'
+  );
+  const [totalRolesCount, setTotalRolesCount] = useState<number>(0);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [summary, setSummary] = useState<EmployeeSummaryData | null>(null);
   const [filterOptions, setFilterOptions] = useState<EmployeeFilterOptions | null>(null);
@@ -96,6 +103,15 @@ export const EmployeeListPage: React.FC = () => {
     }
   }, []);
 
+  const loadRoleCount = useCallback(async () => {
+    try {
+      const roleSum = await fetchRoleSummary();
+      setTotalRolesCount(roleSum.totalRoles || 0);
+    } catch (err) {
+      console.debug('[EmployeeListPage] Role count notice:', err);
+    }
+  }, []);
+
   const loadEmployees = useCallback(async () => {
     setIsLoading(true);
     try {
@@ -138,7 +154,8 @@ export const EmployeeListPage: React.FC = () => {
   useEffect(() => {
     loadSummary();
     loadFilterOptions();
-  }, [loadSummary, loadFilterOptions]);
+    loadRoleCount();
+  }, [loadSummary, loadFilterOptions, loadRoleCount]);
 
   useEffect(() => {
     loadEmployees();
@@ -458,33 +475,94 @@ export const EmployeeListPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              loadEmployees();
-              loadSummary();
-            }}
-            disabled={isLoading}
-            className="flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-semibold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
-            title="Refresh employee data"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            <span className="hidden sm:inline">Refresh</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setEditingEmployee(null);
-              setIsAddModalOpen(true);
-            }}
-            className="flex items-center gap-1.5 px-4 py-2 bg-[#5B4DB7] hover:bg-[#4d3fa5] text-white font-semibold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
-          >
-            <UserPlus className="w-4 h-4" />
-            <span>Add Employee</span>
-          </button>
+          {activeSection === 'directory' && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  loadEmployees();
+                  loadSummary();
+                }}
+                disabled={isLoading}
+                className="flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-semibold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
+                title="Refresh employee data"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+                <span className="hidden sm:inline">Refresh</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingEmployee(null);
+                  setIsAddModalOpen(true);
+                }}
+                className="flex items-center gap-1.5 px-4 py-2 bg-[#5B4DB7] hover:bg-[#4d3fa5] text-white font-semibold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
+              >
+                <UserPlus className="w-4 h-4" />
+                <span>Add Employee</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 
+      {/* Primary Section Tabs: Employee Directory vs Role Master */}
+      <div className="inline-flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700/70">
+        <button
+          type="button"
+          onClick={() => {
+            setActiveSection('directory');
+            const next = new URLSearchParams(searchParams);
+            next.delete('tab');
+            setSearchParams(next, { replace: true });
+          }}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+            activeSection === 'directory'
+              ? 'bg-white dark:bg-slate-900 text-[#5B4DB7] dark:text-purple-300 shadow-xs ring-1 ring-slate-200 dark:ring-slate-700'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <Users className="w-3.5 h-3.5" />
+          <span>Employee Directory</span>
+          <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-purple-100 dark:bg-purple-950 text-[#5B4DB7] dark:text-purple-300">
+            {summary?.total ?? totalElements}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setActiveSection('role-master');
+            const next = new URLSearchParams(searchParams);
+            next.set('tab', 'roles');
+            setSearchParams(next, { replace: true });
+          }}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+            activeSection === 'role-master'
+              ? 'bg-white dark:bg-slate-900 text-[#5B4DB7] dark:text-purple-300 shadow-xs ring-1 ring-slate-200 dark:ring-slate-700'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <Award className="w-3.5 h-3.5" />
+          <span>Role Master</span>
+          <span className="px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-purple-100 dark:bg-purple-950 text-[#5B4DB7] dark:text-purple-300">
+            {totalRolesCount}
+          </span>
+        </button>
+      </div>
+
+      {activeSection === 'role-master' ? (
+        <RoleMasterTab
+          onRolesChanged={() => {
+            loadFilterOptions();
+            loadEmployees();
+            loadSummary();
+            loadRoleCount();
+          }}
+          onShowToast={showToast}
+        />
+      ) : (
+        <>
       {/* Summary KPI Cards (Using global summary data) */}
       <EmployeeSummaryCards
         employees={employees}
@@ -849,6 +927,8 @@ export const EmployeeListPage: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
 
       {/* Full-Screen Employee View Modal */}

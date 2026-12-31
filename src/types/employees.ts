@@ -216,6 +216,7 @@ export interface Employee {
   gender?: 'Male' | 'Female' | 'Other';
   department: DepartmentType | string;
   role: EmployeeRole | string;
+  roleLogo?: string;
   managerId?: string;
   reportingManager: string;
   employmentType: EmploymentType;

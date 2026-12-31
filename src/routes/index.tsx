@@ -40,6 +40,8 @@ import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from '../pages/auth/ResetPasswordPage';
 import { ProtectedRoute } from '../components/auth/ProtectedRoute';
 import { CollegesManagementPage } from '../pages/colleges/CollegesManagementPage';
+import { CertificatesManagementPage } from '../pages/certificates/CertificatesManagementPage';
+import { CertificateVerifyPage } from '../pages/public/CertificateVerifyPage';
 import { CollegeDashboardPage } from '../pages/collegePortal/CollegeDashboardPage';
 import { CollegeInternsPage } from '../pages/collegePortal/CollegeInternsPage';
 import { CollegeKanbanPage } from '../pages/collegePortal/CollegeKanbanPage';
@@ -54,6 +56,7 @@ export const AppRoutes: React.FC = () => {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/verify" element={<CertificateVerifyPage />} />
 
       {/* 2. Protected CRM Application Routes */}
       <Route element={<ProtectedRoute allowCollegePortalRoutes />}>
@@ -189,7 +192,7 @@ export const AppRoutes: React.FC = () => {
             }
           />
 
-          {/* 9. Audit Logs & Colleges Administration — Strictly restricted to System Administrator ONLY */}
+          {/* 9. Audit Logs (System Admin Only) & Colleges Administration (System Admin or 'colleges' module access) */}
           <Route
             path="/audit-logs"
             element={
@@ -201,8 +204,16 @@ export const AppRoutes: React.FC = () => {
           <Route
             path="/colleges"
             element={
-              <ProtectedRoute requireSystemAdministrator>
+              <ProtectedRoute requireCollegesAccess>
                 <CollegesManagementPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/certificates"
+            element={
+              <ProtectedRoute requireCertificatesAccess>
+                <CertificatesManagementPage />
               </ProtectedRoute>
             }
           />

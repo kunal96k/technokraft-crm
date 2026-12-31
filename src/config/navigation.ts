@@ -12,10 +12,13 @@ import {
   ShieldCheck,
   IndianRupee,
   GraduationCap,
+  Award,
 } from 'lucide-react';
 import { NavigationSection, NavigationItem, UserRole } from '../types/navigation';
 import {
   canAccessDailyTaskReports,
+  canManageCertificates,
+  canManageColleges,
   canManagePayments,
   isSystemAdministrator,
   isCollegePortalUser,
@@ -262,7 +265,12 @@ export const NAVIGATION_CONFIG: NavigationSection[] = [
         title: 'Colleges & Authorities',
         path: '/colleges',
         icon: GraduationCap,
-        roles: ['System Administrator'],
+      },
+      {
+        id: 'certificates',
+        title: 'Certificates',
+        path: '/certificates',
+        icon: Award,
       },
       {
         id: 'settings',
@@ -355,9 +363,19 @@ export function canViewModule(
     normRole === 'super admin' ||
     normRole === 'superadmin';
 
-  // Audit Logs, Colleges & Authorities, and Settings are strictly System Administrator ONLY
-  if (item.id === 'audit-logs' || item.id === 'settings' || item.id === 'colleges') {
+  // Audit Logs and Settings are strictly System Administrator ONLY
+  if (item.id === 'audit-logs' || item.id === 'settings') {
     return isSysAdmin;
+  }
+
+  // Colleges & Authorities: System Administrator always has access; any CRM user with 'colleges' granted has access
+  if (item.id === 'colleges') {
+    return canManageColleges({ ...effectiveUser, allowedModules });
+  }
+
+  // Certificates Management: System Administrator always has access; any CRM user with 'certificates' granted has access
+  if (item.id === 'certificates') {
+    return canManageCertificates({ ...effectiveUser, allowedModules });
   }
 
   // When allowedModules is explicitly configured for this user, it dictates link access (even for Super Admin who customizes their sidebar links)

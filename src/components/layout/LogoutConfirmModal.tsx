@@ -12,6 +12,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { AuthUser } from '../../types/auth';
+import { useAuth } from '../../context/AuthContext';
 import { useLiveWorkingTime } from '../../utils/workingHoursUtils';
 import { LogoutTaskCheckResponse } from '../../types/projects';
 import { checkLogoutTaskEligibility } from '../../services/dailyTaskUpdateService';
@@ -31,9 +32,11 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
   onConfirm,
   user,
 }) => {
+  const { logoutAll } = useAuth();
   const isCollegePortal = isCollegePortalUser(user);
   const bypassTaskCheck = isSuperAdminOrSystemAdmin(user) || isCollegePortal;
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [pendingAllLogoutAfterTasks, setPendingAllLogoutAfterTasks] = useState(false);
   const [phase, setPhase] = useState<'checking' | 'pending_tasks' | 'ready'>(
     bypassTaskCheck ? 'ready' : 'checking'
   );
@@ -80,6 +83,7 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
       setTaskCheck(null);
       setCheckError(null);
       setJustClearedUpdates(false);
+      setPendingAllLogoutAfterTasks(false);
     }
   }, [isOpen, runTaskCheck]);
 
@@ -104,16 +108,40 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
     }
   };
 
+  const handleEndShiftAllDevices = async () => {
+    if (!bypassTaskCheck && (taskCheck?.pendingCount || 0) > 0) {
+      setPendingAllLogoutAfterTasks(true);
+      setPhase('pending_tasks');
+      return;
+    }
+    setIsLoggingOut(true);
+    try {
+      await logoutAll();
+      onClose();
+    } finally {
+      setIsLoggingOut(false);
+    }
+  };
+
   if (phase === 'pending_tasks' && taskCheck && !bypassTaskCheck) {
     return (
       <PendingDailyUpdatesModal
         isOpen={isOpen}
-        onClose={onClose}
+        onClose={() => {
+          setPendingAllLogoutAfterTasks(false);
+          onClose();
+        }}
         checkData={taskCheck}
         mode="logout"
-        onCompleted={(updatedCheck) => {
+        onCompleted={async (updatedCheck) => {
           setTaskCheck(updatedCheck);
           if (updatedCheck.canLogoutImmediately || (updatedCheck.pendingCount || 0) === 0) {
+            if (pendingAllLogoutAfterTasks) {
+              setPendingAllLogoutAfterTasks(false);
+              await logoutAll();
+              onClose();
+              return;
+            }
             setJustClearedUpdates(true);
             setPhase('ready');
           } else {
@@ -201,11 +229,13 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                     <div className="text-xs text-emerald-900 dark:text-emerald-200">
                       <span className="font-bold block">
-                        {justClearedUpdates
-                          ? 'Today’s Task Updates Synced to Kanban!'
-                          : taskCheck.totalActiveTasks === 0 && taskCheck.completedTodayCount === 0
-                          ? 'No Pending Assigned Tasks'
-                          : `All Today’s Tasks Updated (${taskCheck.updatedTodayCount})`}
+                        {taskCheck.hasOtherActiveSessions
+                          ? `${taskCheck.activeSessionCount} Active Devices Signed In`
+                          : justClearedUpdates
+                            ? 'Today’s Task Updates Synced to Kanban!'
+                            : taskCheck.totalActiveTasks === 0 && taskCheck.completedTodayCount === 0
+                              ? 'No Pending Assigned Tasks'
+                              : `All Today’s Tasks Updated (${taskCheck.updatedTodayCount})`}
                       </span>
                       <span className="text-[11px] text-emerald-700 dark:text-emerald-300">
                         {taskCheck.reasonMessage}
@@ -232,7 +262,12 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
                   {isCollegePortal ? (
                     <>
                       <span className="font-semibold block mb-0.5">End College Portal Session</span>
-                      Are you sure you want to sign out from {user?.collegeName || 'the College Authority Portal'}? Your logout timestamp will be recorded for portal audit logs.
+                      Are you sure you want to sign out from {user?.collegeName || 'this device in the College Authority Portal'}? Your logout will be recorded in audit logs.
+                    </>
+                  ) : taskCheck?.hasOtherActiveSessions ? (
+                    <>
+                      <span className="font-semibold block mb-0.5">Multi-Device Session Active</span>
+                      Signing out here only logs out <strong>this device</strong> and keeps your live working shift running on your other active device(s). Use &ldquo;End Shift All&rdquo; below to clock out everywhere.
                     </>
                   ) : (
                     <>
@@ -318,20 +353,31 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
             </div>
 
             {/* Modal Actions */}
-            <div className="px-6 py-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2.5">
+            <div className="px-6 py-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={onClose}
                 disabled={isLoggingOut}
-                className="px-4 py-2 text-xs font-semibold rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors cursor-pointer"
+                className="px-3.5 py-2 text-xs font-semibold rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors cursor-pointer"
               >
                 Stay Logged In
               </button>
+              {!isCollegePortal && taskCheck?.hasOtherActiveSessions && (
+                <button
+                  type="button"
+                  onClick={handleEndShiftAllDevices}
+                  disabled={isLoggingOut}
+                  className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 hover:bg-rose-100 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  End Shift All
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleConfirm}
                 disabled={isLoggingOut}
-                className="flex items-center gap-2 px-5 py-2 text-xs font-semibold rounded-xl text-white bg-rose-600 hover:bg-rose-700 active:scale-98 transition-all shadow-xs cursor-pointer disabled:opacity-50"
+                className="flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl text-white bg-rose-600 hover:bg-rose-700 active:scale-98 transition-all shadow-xs cursor-pointer disabled:opacity-50"
               >
                 {isLoggingOut ? (
                   <>
@@ -341,7 +387,7 @@ export const LogoutConfirmModal: React.FC<LogoutConfirmModalProps> = ({
                 ) : (
                   <>
                     <LogOut className="w-3.5 h-3.5" />
-                    End Session &amp; Sign Out
+                    {taskCheck?.hasOtherActiveSessions ? 'Sign Out This Device' : 'End Session & Sign Out'}
                   </>
                 )}
               </button>

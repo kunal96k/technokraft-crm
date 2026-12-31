@@ -23,6 +23,7 @@ import {
   AttendanceStatusBadge,
   WorkStatusBadge,
 } from './EmployeeStatusBadge';
+import { RoleLogoBadge } from '../common/RoleLogoBadge';
 import { buildSafeApiUrl } from '../../utils/urlUtils';
 import { useAuth } from '../../context/AuthContext';
 import { isSuperAdminRecord, isSuperiorSuperAdmin, shouldMaskForSecurity } from '../../utils/securityUtils';
@@ -325,7 +326,12 @@ export const EmployeeTable: React.FC<EmployeeTableProps> = ({
 
                 {/* Role */}
                 <td className="py-3.5 px-3 whitespace-nowrap text-slate-600 dark:text-slate-300">
-                  {emp.role}
+                  <div className="flex items-center gap-1.5">
+                    {emp.roleLogo && (
+                      <RoleLogoBadge roleName={emp.role} roleLogo={emp.roleLogo} size="xs" />
+                    )}
+                    <span>{emp.role}</span>
+                  </div>
                 </td>
 
                 {/* Reporting Manager */}

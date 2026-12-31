@@ -55,7 +55,8 @@ export const MarkWonModal: React.FC<MarkWonModalProps> = ({
     e.preventDefault();
     if (!opportunity) return;
     setIsSubmitting(true);
-    const numVal = parseInt(finalValue.replace(/[^0-9]/g, ''), 10) || opportunity.estimatedValue;
+    const parsed = parseFloat(finalValue.replace(/[^0-9.]/g, ''));
+    const numVal = !isNaN(parsed) && parsed >= 0 ? Math.round((parsed + Number.EPSILON) * 100) / 100 : opportunity.estimatedValue;
 
     try {
       // 1. Mark deal won in Opportunities (await so finalValue persists BEFORE project/payment creation)
@@ -203,6 +204,8 @@ export const MarkWonModal: React.FC<MarkWonModalProps> = ({
                 <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
                 <input
                   type="number"
+                  min="0"
+                  step="any"
                   required
                   value={finalValue}
                   onChange={(e) => setFinalValue(e.target.value)}

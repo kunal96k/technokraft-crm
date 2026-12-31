@@ -20,6 +20,7 @@ interface AuthContextType {
   isLoading: boolean;
   login: (credentials: LoginCredentials) => Promise<LoginResponse>;
   logout: () => Promise<void>;
+  logoutAll: () => Promise<void>;
   changePassword: (payload: ChangePasswordPayload) => Promise<void>;
   updateUser: (updates: Partial<AuthUser>) => void;
   refreshUser: () => Promise<AuthUser | null>;
@@ -77,9 +78,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setToken(storedToken);
           } else {
             console.warn('[AuthContext] Session closed or user marked as Logged Out. Clearing credentials.');
+            const existingReason = sessionStorage.getItem(authService.LOGOUT_REASON_KEY);
             sessionStorage.setItem(
               authService.LOGOUT_REASON_KEY,
-              isCollegeAccount ? 'college_session_closed' : 'eod_auto_logout'
+              existingReason || (isCollegeAccount ? 'college_session_closed' : 'eod_auto_logout')
             );
             authService.clearStoredAuth();
             setUser(null);
@@ -140,7 +142,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           isCollegeAccountSession(freshUser, currentToken);
         if (!freshUser || freshUser.workStatus?.toLowerCase() === 'logged out') {
           console.warn('[AuthContext] Periodic check detected inactive or logged out session.');
-          const reason = isCollegeAccount ? 'college_session_closed' : 'eod_auto_logout';
+          const existingReason = sessionStorage.getItem(authService.LOGOUT_REASON_KEY);
+          const reason = existingReason || (isCollegeAccount ? 'college_session_closed' : 'eod_auto_logout');
           sessionStorage.setItem(authService.LOGOUT_REASON_KEY, reason);
           authService.clearStoredAuth();
           if (mounted) {
@@ -148,6 +151,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setToken(null);
           }
           window.dispatchEvent(new CustomEvent('crm-session-expired', { detail: { reason } }));
+        } else if (mounted) {
+          setUser(freshUser);
         }
       } catch {
         // Handled in getCurrentUser
@@ -191,6 +196,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsLoading(true);
     try {
       await authService.logout();
+    } finally {
+      setUser(null);
+      setToken(null);
+      setIsLoading(false);
+    }
+  }, []);
+
+  const logoutAll = useCallback(async (): Promise<void> => {
+    setIsLoading(true);
+    try {
+      await authService.logoutAllDevices();
     } finally {
       setUser(null);
       setToken(null);
@@ -287,6 +303,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading,
         login,
         logout,
+        logoutAll,
         changePassword,
         updateUser,
         refreshUser,

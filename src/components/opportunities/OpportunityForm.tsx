@@ -23,6 +23,7 @@ import { EmployeeSelect } from '../common/EmployeeSelect';
 import { ConfirmationModal } from '../common/ConfirmationModal';
 import { LeadSearchSelect } from '../common/LeadSearchSelect';
 import { useAuth } from '../../context/AuthContext';
+import { formatCurrencyINR } from '../../utils/currencyFormatters';
 
 type TabKey = 'company' | 'contact' | 'commercials' | 'requirements' | 'assignment';
 
@@ -382,7 +383,7 @@ const formatDateForDateInput = (val?: string | null): string => {
     }
 
     if (tab === 'commercials') {
-      const num = parseInt(estimatedValue.replace(/[^0-9]/g, ''), 10);
+      const num = parseFloat(estimatedValue.replace(/[^0-9.]/g, ''));
       if (isNaN(num) || num < 0) {
         errs.estimatedValue = 'Please enter a valid estimated value';
       }
@@ -438,7 +439,8 @@ const formatDateForDateInput = (val?: string | null): string => {
   const handleConfirmSave = () => {
     setIsConfirmOpen(false);
 
-    const numericVal = parseInt(estimatedValue.replace(/[^0-9]/g, ''), 10) || 0;
+    const parsedEst = parseFloat(estimatedValue.replace(/[^0-9.]/g, ''));
+    const numericVal = !isNaN(parsedEst) && parsedEst >= 0 ? Math.round((parsedEst + Number.EPSILON) * 100) / 100 : 0;
     const leadCodeToUse =
       selectedLeadObj?.leadCode ||
       initialOpportunity?.leadCode ||
@@ -867,6 +869,8 @@ const formatDateForDateInput = (val?: string | null): string => {
                     </label>
                     <input
                       type="number"
+                      min="0"
+                      step="any"
                       required
                       placeholder="Enter estimated value"
                       value={estimatedValue}
@@ -1111,7 +1115,7 @@ const formatDateForDateInput = (val?: string | null): string => {
                         You are configuring <strong>{name || 'Untitled Opportunity'}</strong> for client{' '}
                         <strong>{companyName || 'Not Specified'}</strong> with an estimated pipeline value of{' '}
                         <strong>
-                          ₹{parseInt(estimatedValue.replace(/[^0-9]/g, ''), 10).toLocaleString('en-IN') || '0'}
+                          {formatCurrencyINR(parseFloat(estimatedValue.replace(/[^0-9.]/g, '')) || 0)}
                         </strong>{' '}
                         under <strong>{service}</strong>.
                       </>
@@ -1183,9 +1187,9 @@ const formatDateForDateInput = (val?: string | null): string => {
         title={initialOpportunity ? 'Confirm Opportunity Update' : 'Confirm Opportunity Creation'}
         message={`Are you sure you want to ${
           initialOpportunity ? 'update' : 'create'
-        } opportunity "${name}" for client "${companyName}" with estimated value ₹${(
-          parseInt(estimatedValue.replace(/[^0-9]/g, ''), 10) || 0
-        ).toLocaleString('en-IN')}?`}
+        } opportunity "${name}" for client "${companyName}" with estimated value ${formatCurrencyINR(
+          parseFloat(estimatedValue.replace(/[^0-9.]/g, '')) || 0
+        )}?`}
         confirmLabel={initialOpportunity ? 'Yes, Update Deal' : 'Yes, Create Deal'}
         variant="primary"
         onConfirm={handleConfirmSave}

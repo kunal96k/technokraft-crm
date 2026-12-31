@@ -32,6 +32,7 @@ import {
 } from '../../services/attendanceService';
 import { fetchEmployeeRoles } from '../../services/employeeService';
 import { EmployeeSelect } from '../common/EmployeeSelect';
+import { RoleSearchSelect } from '../common/RoleSearchSelect';
 import { EmployeeAvatar } from '../common/EmployeeAvatar';
 import { useActiveEmployees } from '../../hooks/useActiveEmployees';
 import { useToast } from '../../context/ToastContext';
@@ -494,39 +495,22 @@ export const AttendanceAlertSettingsModal: React.FC<AttendanceAlertSettingsModal
                   </div>
                 </div>
 
-                {/* Dynamic Selector Field from Database Employee Roles */}
+                {/* Dynamic Typeahead Selector Field from Role Master Database */}
                 <div className="flex flex-col sm:flex-row gap-2">
-                  <div className="relative flex-1">
-                    <select
+                  <div className="flex-1">
+                    <RoleSearchSelect
                       value={selectedRoleFromSelect}
-                      onChange={(e) => {
-                        const val = e.target.value;
+                      onChange={(val) => {
                         if (val) {
                           handleAddExcludedRole(val);
                           setSelectedRoleFromSelect('');
                         }
                       }}
-                      className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DB7] appearance-none cursor-pointer pr-9 shadow-2xs font-medium"
-                    >
-                      <option value="">
-                        -- Select Role from Database ({dbRoles.length} roles available) --
-                      </option>
-                      {dbRoles.map((role) => {
-                        const isAlreadyExempt = excludedRoles.some(
-                          (r) => r.toLowerCase() === role.toLowerCase()
-                        );
-                        return (
-                          <option
-                            key={role}
-                            value={role}
-                            disabled={isAlreadyExempt}
-                          >
-                            {role} {isAlreadyExempt ? '✓ (Already Exempted)' : ''}
-                          </option>
-                        );
-                      })}
-                    </select>
-                    <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      disabledRoleNames={excludedRoles}
+                      disabledBadgeText="Exempted"
+                      placeholder={`Search Role Master database (${dbRoles.length} active roles)...`}
+                      allowClear={false}
+                    />
                   </div>
 
                   <button

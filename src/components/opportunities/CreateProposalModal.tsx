@@ -47,11 +47,102 @@ interface CreateProposalModalProps {
 
 const genId = () => `item_${Date.now()}_${Math.floor(Math.random() * 9999)}`;
 
-const defaultMilestones = (total: number): ProposalMilestone[] => [
-  { title: 'Project Kickoff & Technical Architecture Sign-off', percentage: 30, amount: Math.round(total * 0.3) },
-  { title: 'Alpha Milestone & Core Modules Build', percentage: 40, amount: Math.round(total * 0.4) },
-  { title: 'Production UAT, Cutover & Handover', percentage: 30, amount: Math.round(total * 0.3) },
-];
+const roundMoney = (val: number): number =>
+  Math.round(((Number(val) || 0) + Number.EPSILON) * 100) / 100;
+
+const allocateMilestonesByPercentages = (
+  total: number,
+  items: ProposalMilestone[]
+): ProposalMilestone[] => {
+  const safeTotal = Math.max(0, roundMoney(total));
+  const pctSum = roundMoney(items.reduce((s, m) => s + (Number(m.percentage) || 0), 0));
+  const shouldReconcileRemainder = Math.abs(pctSum - 100) <= 0.01;
+  let lastPositiveIdx = -1;
+  items.forEach((m, i) => {
+    if ((Number(m.percentage) || 0) > 0) lastPositiveIdx = i;
+  });
+
+  let allocated = 0;
+  return items.map((m, idx) => {
+    const pct = Number(m.percentage) || 0;
+    if (shouldReconcileRemainder && idx === lastPositiveIdx) {
+      return { ...m, amount: Math.max(0, roundMoney(safeTotal - allocated)) };
+    }
+    const amt = roundMoney((safeTotal * pct) / 100);
+    allocated = roundMoney(allocated + amt);
+    return { ...m, amount: amt };
+  });
+};
+
+interface DecimalInputProps
+  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> {
+  value: number;
+  onValueChange: (val: number) => void;
+  clearZero?: boolean;
+}
+
+const DecimalInput: React.FC<DecimalInputProps> = ({
+  value,
+  onValueChange,
+  clearZero = true,
+  onFocus,
+  onBlur,
+  ...rest
+}) => {
+  const formatDisplay = (v: number) => {
+    const safe = Number(v);
+    if (!isFinite(safe) || isNaN(safe)) return '';
+    return clearZero && safe === 0 ? '' : String(safe);
+  };
+
+  const [text, setText] = useState<string>(() => formatDisplay(value));
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) {
+      setText(formatDisplay(value));
+    }
+  }, [value, focused, clearZero]);
+
+  return (
+    <input
+      {...rest}
+      type="number"
+      step="any"
+      value={text}
+      onFocus={(e) => {
+        setFocused(true);
+        onFocus?.(e);
+      }}
+      onBlur={(e) => {
+        setFocused(false);
+        const parsed = parseFloat(text);
+        const normalized = !isNaN(parsed) && isFinite(parsed) ? roundMoney(parsed) : 0;
+        setText(clearZero && normalized === 0 ? '' : String(normalized));
+        onBlur?.(e);
+      }}
+      onChange={(e) => {
+        const raw = e.target.value;
+        setText(raw);
+        if (raw === '' || raw === '-' || raw === '.') {
+          onValueChange(0);
+          return;
+        }
+        const parsed = parseFloat(raw);
+        if (!isNaN(parsed) && isFinite(parsed)) {
+          onValueChange(parsed);
+        }
+      }}
+    />
+  );
+};
+
+const defaultMilestones = (total: number): ProposalMilestone[] =>
+  allocateMilestonesByPercentages(total, [
+    { title: 'Project Kickoff & Technical Architecture Sign-off', percentage: 30, amount: 0 },
+    { title: 'Alpha Milestone & Core Modules Build', percentage: 40, amount: 0 },
+    { title: 'Production UAT, Cutover & Handover', percentage: 30, amount: 0 },
+  ]);
 
 /**
  * Recalculates milestone percentages based on their exact rupee amounts.
@@ -126,17 +217,17 @@ const parseLeadBudgetAmount = (budgetRange?: string): number => {
   const b = budgetRange.trim().toLowerCase();
   if (b.includes('flexible') || b.includes('negotiable') || b.includes('tbd')) return 250000;
   const crMatch = b.match(/([0-9]+(?:\.[0-9]+)?)\s*(?:cr|crore|crores)/);
-  if (crMatch) return Math.round(parseFloat(crMatch[1]) * 10000000);
+  if (crMatch) return roundMoney(parseFloat(crMatch[1]) * 10000000);
   const lMatch = b.match(/([0-9]+(?:\.[0-9]+)?)\s*(?:l|lac|lacs|lakh|lakhs)/);
-  if (lMatch) return Math.round(parseFloat(lMatch[1]) * 100000);
+  if (lMatch) return roundMoney(parseFloat(lMatch[1]) * 100000);
   const kMatch = b.match(/([0-9]+(?:\.[0-9]+)?)\s*(?:k|thousand)/);
-  if (kMatch) return Math.round(parseFloat(kMatch[1]) * 1000);
+  if (kMatch) return roundMoney(parseFloat(kMatch[1]) * 1000);
   const firstPart = b.split(/[-–—]|\bto\b/)[0].trim();
   const cleanNumber = firstPart.replace(/[^0-9.]/g, '').trim();
   if (cleanNumber) {
     const val = parseFloat(cleanNumber);
     if (!isNaN(val) && val > 0) {
-      return val <= 500 ? Math.round(val * 100000) : Math.round(val);
+      return val <= 500 ? roundMoney(val * 100000) : roundMoney(val);
     }
   }
   return 250000;
@@ -252,9 +343,11 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
   const [formError, setFormError] = useState<string | null>(null);
 
   // Computed totals
-  const hostingSubtotal = hostingItems.reduce((s, i) => s + i.totalCost, 0);
-  const servicesSubtotal = servicesItems.reduce((s, i) => s + i.totalCost, 0);
-  const grandTotal = devAmount + (hostingEnabled ? hostingSubtotal : 0) + (servicesEnabled ? servicesSubtotal : 0);
+  const hostingSubtotal = roundMoney(hostingItems.reduce((s, i) => s + (Number(i.totalCost) || 0), 0));
+  const servicesSubtotal = roundMoney(servicesItems.reduce((s, i) => s + (Number(i.totalCost) || 0), 0));
+  const grandTotal = roundMoney(
+    devAmount + (hostingEnabled ? hostingSubtotal : 0) + (servicesEnabled ? servicesSubtotal : 0)
+  );
 
   const resetProposalFieldsToBlank = useCallback(() => {
     setOpportunityName('');
@@ -404,9 +497,9 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
 
   // ── Dev section handlers ────────────────────────────────────────────────────
   const handleDevAmountChange = (newVal: number) => {
-    const safeVal = Math.max(0, newVal || 0);
+    const safeVal = Math.max(0, roundMoney(newVal || 0));
     setDevAmount(safeVal);
-    setMilestones(prev => prev.map(m => ({ ...m, amount: Math.round((safeVal * m.percentage) / 100) })));
+    setMilestones(prev => allocateMilestonesByPercentages(safeVal, prev));
   };
 
   const handleMilestoneChange = (
@@ -424,13 +517,13 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
     }
 
     if (field === 'percentage') {
-      const pct = Math.max(0, Math.min(100, Number(val) || 0));
+      const pct = Math.max(0, Math.min(100, roundMoney(Number(val) || 0)));
       setMilestones(prev => {
         const copy = [...prev];
         copy[idx] = {
           ...copy[idx],
           percentage: pct,
-          amount: Math.round((devAmount * pct) / 100),
+          amount: roundMoney((devAmount * pct) / 100),
         };
         return copy;
       });
@@ -438,10 +531,10 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
     }
 
     if (field === 'amount') {
-      const amt = Math.max(0, Number(val) || 0);
+      const amt = Math.max(0, roundMoney(Number(val) || 0));
       const copy = [...milestones];
       copy[idx] = { ...copy[idx], amount: amt };
-      const newTotal = copy.reduce((s, m) => s + (Number(m.amount) || 0), 0);
+      const newTotal = roundMoney(copy.reduce((s, m) => s + (Number(m.amount) || 0), 0));
       setDevAmount(newTotal);
       setMilestones(recalculatePercentages(copy));
       return;
@@ -454,13 +547,13 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
   const removeMilestone = (idx: number) => {
     if (milestones.length <= 1) return;
     const copy = milestones.filter((_, i) => i !== idx);
-    const newTotal = copy.reduce((s, m) => s + (Number(m.amount) || 0), 0);
+    const newTotal = roundMoney(copy.reduce((s, m) => s + (Number(m.amount) || 0), 0));
     setDevAmount(newTotal);
     setMilestones(recalculatePercentages(copy));
   };
 
-  const totalPct = milestones.reduce((s, m) => s + m.percentage, 0);
-  const milestoneSum = milestones.reduce((s, m) => s + (Number(m.amount) || 0), 0);
+  const totalPct = roundMoney(milestones.reduce((s, m) => s + (Number(m.percentage) || 0), 0));
+  const milestoneSum = roundMoney(milestones.reduce((s, m) => s + (Number(m.amount) || 0), 0));
 
   // ── Hosting handlers ────────────────────────────────────────────────────────
   const toggleHosting = () => {
@@ -480,7 +573,7 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
       if (item.id !== id) return item;
       const updated = { ...item, [field]: value };
       if (field === 'unitCost' || field === 'quantity') {
-        updated.totalCost = (Number(updated.unitCost) || 0) * (Number(updated.quantity) || 0);
+        updated.totalCost = roundMoney((Number(updated.unitCost) || 0) * (Number(updated.quantity) || 0));
       }
       return updated;
     }));
@@ -506,7 +599,7 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
       if (item.id !== id) return item;
       const updated = { ...item, [field]: value };
       if (field === 'unitCost' || field === 'quantity') {
-        updated.totalCost = (Number(updated.unitCost) || 0) * (Number(updated.quantity) || 0);
+        updated.totalCost = roundMoney((Number(updated.unitCost) || 0) * (Number(updated.quantity) || 0));
       }
       return updated;
     }));
@@ -519,7 +612,14 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
     e.preventDefault();
     if (!companyName.trim()) { setFormError('Client / Company name is required.'); return; }
     if (!opportunityName.trim()) { setFormError('Opportunity / Deal name is required.'); return; }
-    if (devAmount <= 0) { setFormError('Development amount must be greater than zero.'); return; }
+    const cleanDevAmount = roundMoney(devAmount);
+    if (cleanDevAmount <= 0) { setFormError('Development amount must be greater than zero.'); return; }
+    if (Math.abs(milestoneSum - cleanDevAmount) > 0.05) {
+      setFormError(
+        `Payment milestones sum (${formatCurrencyINR(milestoneSum)}) must match Development Amount (${formatCurrencyINR(cleanDevAmount)}). Click "Sync from Milestones" or adjust milestone percentages.`
+      );
+      return;
+    }
 
     setIsSubmitting(true);
     setFormError(null);
@@ -819,12 +919,12 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                       <span>Sync from Milestones ({formatCurrencyINR(milestoneSum)})</span>
                     </button>
                   </div>
-                  <input
-                    type="number"
-                    min={1}
+                  <DecimalInput
+                    min="0.01"
                     required
-                    value={devAmount || ''}
-                    onChange={e => handleDevAmountChange(Number(e.target.value))}
+                    value={devAmount}
+                    onValueChange={handleDevAmountChange}
+                    placeholder="Enter amount (e.g. 1499.50)"
                     className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-900 dark:text-white focus:ring-2 focus:ring-[#5B4DB7] focus:outline-none font-mono"
                   />
                   <div className="flex items-center justify-between mt-1">
@@ -886,13 +986,13 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                           className="flex-1 px-2.5 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#5B4DB7]"
                         />
                         <div className="flex items-center gap-1">
-                          <input
-                            type="number"
-                            min={0}
-                            max={100}
+                          <DecimalInput
+                            min="0"
+                            max="100"
+                            clearZero={false}
                             value={m.percentage}
-                            onChange={e => handleMilestoneChange(idx, 'percentage', e.target.value)}
-                            className="w-14 px-2 py-1.5 text-center bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#5B4DB7]"
+                            onValueChange={val => handleMilestoneChange(idx, 'percentage', val)}
+                            className="w-16 px-2 py-1.5 text-center bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#5B4DB7]"
                             title="Milestone Percentage (%)"
                           />
                           <span className="text-slate-400 text-xs font-bold">%</span>
@@ -901,14 +1001,12 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                           <span className="absolute left-2.5 text-slate-400 dark:text-slate-500 font-mono font-bold text-xs pointer-events-none select-none">
                             ₹
                           </span>
-                          <input
-                            type="number"
-                            min={0}
-                            step={1000}
-                            value={m.amount === 0 ? '' : m.amount}
-                            onChange={e => handleMilestoneChange(idx, 'amount', e.target.value)}
+                          <DecimalInput
+                            min="0"
+                            value={m.amount}
+                            onValueChange={val => handleMilestoneChange(idx, 'amount', val)}
                             placeholder="Amount (₹)"
-                            title="Milestone Amount (₹) — enter amount to calculate final total"
+                            title="Milestone Amount (₹) — enter any amount or decimal (e.g. 1499.50)"
                             className="w-full pl-6 pr-2.5 py-1.5 text-right bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-mono font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-[#5B4DB7]"
                           />
                         </div>
@@ -984,13 +1082,13 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                         </div>
                         {/* Unit cost */}
                         <div className="col-span-4 sm:col-span-1">
-                          <input type="number" min={0} value={item.unitCost || ''} onChange={e => updateHostingItem(item.id, 'unitCost', Number(e.target.value))}
+                          <DecimalInput min="0" value={item.unitCost} onValueChange={val => updateHostingItem(item.id, 'unitCost', val)}
                             placeholder="Unit cost (₹)"
                             className="w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-sky-500" />
                         </div>
                         {/* Qty */}
                         <div className="col-span-3 sm:col-span-1">
-                          <input type="number" min={1} value={item.quantity} onChange={e => updateHostingItem(item.id, 'quantity', Number(e.target.value))}
+                          <DecimalInput min="0.01" clearZero={false} value={item.quantity} onValueChange={val => updateHostingItem(item.id, 'quantity', val)}
                             className="w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-mono text-center text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-sky-500" />
                         </div>
                         {/* Total */}
@@ -1074,12 +1172,12 @@ export const CreateProposalModal: React.FC<CreateProposalModalProps> = ({
                           </select>
                         </div>
                         <div className="col-span-4 sm:col-span-2">
-                          <input type="number" min={0} value={item.unitCost || ''} onChange={e => updateServicesItem(item.id, 'unitCost', Number(e.target.value))}
+                          <DecimalInput min="0" value={item.unitCost} onValueChange={val => updateServicesItem(item.id, 'unitCost', val)}
                             placeholder="Unit cost (₹)"
                             className="w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500" />
                         </div>
                         <div className="col-span-3 sm:col-span-1 text-center">
-                          <input type="number" min={1} value={item.quantity} onChange={e => updateServicesItem(item.id, 'quantity', Number(e.target.value))}
+                          <DecimalInput min="0.01" clearZero={false} value={item.quantity} onValueChange={val => updateServicesItem(item.id, 'quantity', val)}
                             className="w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-mono text-center text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500" />
                         </div>
                         <div className="col-span-6 sm:col-span-1 text-right font-mono font-bold text-emerald-700 dark:text-emerald-400 text-xs">

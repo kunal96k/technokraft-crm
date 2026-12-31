@@ -25,7 +25,7 @@ import { ProjectTaskRecord, TaskStatus, TaskPriority, TaskType } from '../../typ
 import { EmployeeAvatar } from '../common/EmployeeAvatar';
 import { getUpdateTypeMeta } from '../../services/dailyTaskUpdateService';
 import { useAuth } from '../../context/AuthContext';
-import { canModifyTask } from '../../utils/securityUtils';
+import { canModifyTask, canViewProjectBudget } from '../../utils/securityUtils';
 
 interface ProjectTaskCardProps {
   task: ProjectTaskRecord;
@@ -66,6 +66,7 @@ export const ProjectTaskCard: React.FC<ProjectTaskCardProps> = ({
   const { user: authUser } = useAuth();
   const isStrictReadOnly = Boolean(readOnly);
   const canEditTask = !isStrictReadOnly && (canModify ?? canModifyTask(authUser, task));
+  const canSeeBudget = !isStrictReadOnly && canViewProjectBudget(authUser);
   const [showMenu, setShowMenu] = useState(false);
   const [showStageSubmenu, setShowStageSubmenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -352,7 +353,7 @@ export const ProjectTaskCard: React.FC<ProjectTaskCardProps> = ({
               <>
                 <Zap className="w-2.5 h-2.5 fill-indigo-500/30" />
                 <span>
-                  CR{(task.crBudget ?? 0) > 0 ? ` • ₹${(task.crBudget || 0).toLocaleString('en-IN')}` : ''}
+                  CR{canSeeBudget && (task.crBudget ?? 0) > 0 ? ` • ₹${(task.crBudget || 0).toLocaleString('en-IN')}` : ''}
                 </span>
               </>
             ) : (

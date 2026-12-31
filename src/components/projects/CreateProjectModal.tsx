@@ -6,6 +6,8 @@ import { OpportunitySearchSelect } from '../common/OpportunitySearchSelect';
 import { OpportunityRecord } from '../../types/opportunities';
 
 import { createProject } from '../../services/projectService';
+import { useAuth } from '../../context/AuthContext';
+import { canViewProjectBudget } from '../../utils/securityUtils';
 
 interface CreateProjectModalProps {
   isOpen: boolean;
@@ -20,6 +22,8 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
   onSubmit,
   onCreated,
 }) => {
+  const { user: authUser } = useAuth();
+  const canSeeBudget = canViewProjectBudget(authUser);
   const [name, setName] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [clientName, setClientName] = useState('');
@@ -48,7 +52,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
       setClientEmail(opp.contactEmail || '');
       setClientPhone(opp.contactPhone || '');
       if (opp.service) setServiceType(opp.service);
-      if (opp.finalValue || opp.estimatedValue) {
+      if (canSeeBudget && (opp.finalValue || opp.estimatedValue)) {
         setBudget(String(opp.finalValue && opp.finalValue > 0 ? opp.finalValue : opp.estimatedValue));
       } else {
         setBudget('');
@@ -84,7 +88,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
         clientPhone: clientPhone.trim() || undefined,
         serviceType,
         priority,
-        budget: budget ? parseFloat(budget) : 0,
+        budget: canSeeBudget && budget ? parseFloat(budget) : 0,
         startDate: startDate || undefined,
         targetDate: targetDate || undefined,
         projectManagerId,
@@ -260,6 +264,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
               </select>
             </div>
 
+            {canSeeBudget && (
             <div>
               <label className="flex items-center gap-1 font-bold text-slate-800 dark:text-slate-200 mb-1">
                 <IndianRupee className="w-3.5 h-3.5 text-slate-400" />
@@ -278,6 +283,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                 />
               </div>
             </div>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

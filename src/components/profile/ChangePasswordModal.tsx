@@ -176,6 +176,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
               </div>
               <input
                 type={showOldPassword ? 'text' : 'password'}
+                autoComplete="current-password"
                 value={oldPassword}
                 onChange={(e) => setOldPassword(e.target.value)}
                 required
@@ -205,6 +206,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
               </div>
               <input
                 type={showNewPassword ? 'text' : 'password'}
+                autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 required
@@ -234,6 +236,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
               </div>
               <input
                 type={showConfirmPassword ? 'text' : 'password'}
+                autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required

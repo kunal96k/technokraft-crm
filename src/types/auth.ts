@@ -13,6 +13,7 @@ export interface AuthUser {
   profilePhoto?: string;
   department: string;
   role: string;
+  roleLogo?: string;
   accessRole: UserRole | string;
   isSuperAdmin?: boolean;
   reportingManager?: string;
@@ -100,4 +101,23 @@ export interface ResetPasswordPayload {
   newPassword: string;
   confirmPassword?: string;
   emailOrUsername?: string;
+}
+
+export interface ActiveSessionRecord {
+  id: number;
+  deviceName: string;
+  browser?: string;
+  os?: string;
+  deviceType?: 'DESKTOP' | 'MOBILE' | 'TABLET' | 'API_CLIENT' | string;
+  ipAddress?: string;
+  createdAt?: string;
+  lastSeenAt?: string;
+  expiresAt?: string;
+  isCurrent: boolean;
+}
+
+export interface ActiveSessionsResponse {
+  maxSessions: number;
+  activeCount: number;
+  sessions: ActiveSessionRecord[];
 }
