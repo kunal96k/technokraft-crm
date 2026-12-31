@@ -33,7 +33,7 @@ import {
   getDefaultModulesForRole,
 } from './AddEmployeeModal';
 import { useAuth } from '../../context/AuthContext';
-import { shouldMaskForSecurity } from '../../utils/securityUtils';
+import { shouldMaskForSecurity, isSystemAdministrator } from '../../utils/securityUtils';
 import { RoleLogoBadge } from '../common/RoleLogoBadge';
 
 interface EmployeeOverviewProps {
@@ -50,10 +50,14 @@ export const EmployeeOverview: React.FC<EmployeeOverviewProps> = ({
   const [copiedUsername, setCopiedUsername] = useState(false);
 
   const username = employee.username || employee.email?.split('@')[0] || employee.employeeCode.toLowerCase();
-  const effectiveAllowedModules =
+  const isTargetSysAdmin = isSystemAdministrator(employee);
+  const rawAllowedModules =
     employee.allowedModules !== undefined && employee.allowedModules !== null && Array.isArray(employee.allowedModules)
       ? employee.allowedModules
-      : getDefaultModulesForRole(employee.accessRole || 'Sales Executive');
+      : getDefaultModulesForRole(isTargetSysAdmin ? 'System Administrator' : (employee.accessRole || 'Sales Executive'));
+  const effectiveAllowedModules = isTargetSysAdmin
+    ? Array.from(new Set([...rawAllowedModules, ...SIDEBAR_MODULE_OPTIONS.map((m) => m.id)]))
+    : rawAllowedModules.filter((m) => m !== 'settings');
 
   const handleCopyUsername = async () => {
     try {

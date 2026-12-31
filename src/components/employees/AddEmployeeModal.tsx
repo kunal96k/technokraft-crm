@@ -449,8 +449,9 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
     const sysAdminTarget =
       isSuperiorSuperAdmin(initialEmployee) ||
       isSystemAdministrator({ role: finalRole, accessRole: finalAccessRole });
+    const SYSTEM_ADMIN_ALWAYS_ON = ['settings', 'colleges', 'certificates', 'project-budget'];
     const sanitizedAllowedModules = sysAdminTarget
-      ? allowedModules
+      ? Array.from(new Set([...allowedModules, ...SYSTEM_ADMIN_ALWAYS_ON]))
       : allowedModules.filter((m) => m !== 'settings');
 
     const isIntern = employmentType === 'Intern';
@@ -555,6 +556,16 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
       role: effectiveTargetRole,
       accessRole: effectiveTargetAccessRole,
     });
+  const SYSTEM_ADMIN_FULL_ACCESS_IDS = ['settings', 'colleges', 'certificates', 'project-budget'];
+  const RESTRICTED_OPT_IN_MODULE_IDS = ['settings', 'colleges', 'certificates', 'project-budget'];
+  const enabledModulesCount = SIDEBAR_MODULE_OPTIONS.filter((mod) => {
+    const isLockedSystemAdminOnly = mod.id === 'settings' && !isTargetSystemAdministrator;
+    return (
+      !isLockedSystemAdminOnly &&
+      (allowedModules.includes(mod.id) ||
+        (isTargetSystemAdministrator && SYSTEM_ADMIN_FULL_ACCESS_IDS.includes(mod.id)))
+    );
+  }).length;
 
   return (
     <div
@@ -1186,7 +1197,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                           Sidebar Navigation Link Access
                         </label>
                         <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300">
-                          {allowedModules.length} of {SIDEBAR_MODULE_OPTIONS.length} Enabled
+                          {enabledModulesCount} of {SIDEBAR_MODULE_OPTIONS.length} Enabled
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -1200,9 +1211,16 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                         onClick={() =>
                           setAllowedModules(
                             SIDEBAR_MODULE_OPTIONS.filter(
-                              (m) => m.id !== 'project-budget' && (m.id !== 'settings' || isTargetSystemAdministrator)
+                              (m) =>
+                                isTargetSystemAdministrator ||
+                                !RESTRICTED_OPT_IN_MODULE_IDS.includes(m.id)
                             ).map((m) => m.id)
                           )
+                        }
+                        title={
+                          isTargetSystemAdministrator
+                            ? 'Enable all modules for System Administrator'
+                            : 'Enable all standard CRM modules (Colleges, Certificates, Project Budget & Settings remain opt-in/System Admin only)'
                         }
                         className="px-2 py-1 text-[10.5px] font-medium rounded-md bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 hover:bg-purple-100 transition-colors cursor-pointer"
                       >
@@ -1234,31 +1252,41 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
                     {SIDEBAR_MODULE_OPTIONS.map((mod) => {
                       const isLockedSystemAdminOnly = mod.id === 'settings' && !isTargetSystemAdministrator;
+                      const isLockedSysAdminFull =
+                        isTargetSystemAdministrator && SYSTEM_ADMIN_FULL_ACCESS_IDS.includes(mod.id);
+                      const isCheckboxLocked = isLockedSystemAdminOnly || isLockedSysAdminFull;
                       const isChecked =
                         !isLockedSystemAdminOnly &&
-                        (allowedModules.includes(mod.id) ||
-                          (isTargetSystemAdministrator && (mod.id === 'settings' || mod.id === 'colleges' || mod.id === 'certificates' || mod.id === 'project-budget')));
+                        (allowedModules.includes(mod.id) || isLockedSysAdminFull);
                       return (
                         <div
                           key={mod.id}
                           onClick={() => {
-                            if (isLockedSystemAdminOnly) return;
+                            if (isCheckboxLocked) return;
                             setAllowedModules((prev) =>
                               prev.includes(mod.id) ? prev.filter((id) => id !== mod.id) : [...prev, mod.id]
                             );
                           }}
-                          title={isLockedSystemAdminOnly ? `${mod.label} is strictly restricted to System Administrator role only` : undefined}
+                          title={
+                            isLockedSystemAdminOnly
+                              ? `${mod.label} is strictly restricted to System Administrator role only`
+                              : isLockedSysAdminFull
+                                ? 'System Administrator automatically has full access to this module'
+                                : undefined
+                          }
                           className={`p-2.5 rounded-xl border transition-all flex items-start gap-2.5 select-none ${isLockedSystemAdminOnly
                               ? 'bg-slate-50 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 opacity-55 cursor-not-allowed'
-                              : isChecked
-                                ? 'bg-purple-50/60 dark:bg-purple-950/30 border-purple-300 dark:border-purple-800 cursor-pointer'
-                                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 opacity-65 hover:opacity-100 cursor-pointer'
+                              : isLockedSysAdminFull
+                                ? 'bg-purple-50/70 dark:bg-purple-950/35 border-purple-300 dark:border-purple-700 cursor-not-allowed'
+                                : isChecked
+                                  ? 'bg-purple-50/60 dark:bg-purple-950/30 border-purple-300 dark:border-purple-800 cursor-pointer'
+                                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 opacity-65 hover:opacity-100 cursor-pointer'
                             }`}
                         >
                           <input
                             type="checkbox"
                             checked={isChecked}
-                            disabled={isLockedSystemAdminOnly}
+                            disabled={isCheckboxLocked}
                             onChange={() => { }}
                             className="mt-0.5 rounded border-slate-300 dark:border-slate-600 text-purple-600 focus:ring-purple-500 cursor-pointer pointer-events-none"
                           />
@@ -1270,12 +1298,20 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
                               <span
                                 className={`text-[10px] font-semibold px-1.5 py-0.2 rounded shrink-0 ${isLockedSystemAdminOnly
                                     ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300'
-                                    : isChecked
-                                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                                      : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                                    : isLockedSysAdminFull
+                                      ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/60 dark:text-purple-200'
+                                      : isChecked
+                                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                                        : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
                                   }`}
                               >
-                                {isLockedSystemAdminOnly ? 'SysAdmin Only' : isChecked ? 'Has Access' : 'No Access'}
+                                {isLockedSystemAdminOnly
+                                  ? 'SysAdmin Only'
+                                  : isLockedSysAdminFull
+                                    ? 'SysAdmin Full'
+                                    : isChecked
+                                      ? 'Has Access'
+                                      : 'No Access'}
                               </span>
                             </div>
                             <p className="text-[10px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
